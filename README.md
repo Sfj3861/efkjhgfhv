@@ -44,7 +44,7 @@ El filtro se aplica a la navegación principal del navegador. Los sitios permiti
 ### Micrófono, reducción de ruido y reconocimiento de voz
 El micrófono se captura en un archivo `GDDual_Microphone_*.m4a` separado. La aplicación intenta activar los efectos nativos NoiseSuppressor y AcousticEchoCanceler si el dispositivo los declara disponibles. Su calidad y disponibilidad dependen del fabricante, la ruta de audio y la implementación Android; no se garantiza eliminar todo el ruido ni cancelar por completo el sonido del juego.
 
-El botón «Reconocer voz (español)» abre el servicio de reconocimiento de Android y muestra el texto devuelto. Se solicita preferencia por reconocimiento sin conexión, pero el servicio instalado puede ignorarla o necesitar conexión. El reconocimiento se ejecuta por separado: no se ofrece simultáneamente con la grabación del micrófono, porque el servicio de reconocimiento también necesita acceder al micrófono.
+El botón «Reconocer voz (español)» usa la API SpeechRecognizer de Android y muestra el texto reconocido dentro de la aplicación. Se solicita preferencia por reconocimiento sin conexión, pero el servicio instalado puede ignorarla o necesitar conexión. El reconocimiento se ejecuta por separado: no se ofrece simultáneamente con la grabación del micrófono, porque el servicio de reconocimiento también necesita acceder al micrófono.
 
 El procesamiento avanzado Smart Audio Cleaner, que usaría el audio interno del juego como referencia para reducir específicamente ese sonido en la voz, todavía no está implementado.
 
@@ -53,7 +53,7 @@ La cámara se inicia junto con la captura de pantalla y se guarda como un archiv
 
 ### Limitaciones de esta fase
 - La captura actual es de pantalla completa. La selección y el recorte de una región requieren la siguiente etapa de composición GPU (OpenGL/EGL).
-- Esta fase graba vídeo sin audio. El micrófono y el audio interno se añadirán como pistas independientes, tal como está previsto en el diseño.
+- El vídeo principal de pantalla sigue siendo silencioso; el micrófono ya se guarda en una pista M4A independiente. La captura del audio interno del juego sigue pendiente.
 - El botón de grabación solicita el permiso de captura de Android cada vez que se inicia una nueva sesión.
 - La compatibilidad del tamaño y la tasa de fotogramas depende del codificador del dispositivo.
 - No se ha verificado todavía una compilación APK ni el rendimiento real en el dispositivo.
