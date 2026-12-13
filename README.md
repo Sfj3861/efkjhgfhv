@@ -2,16 +2,26 @@
 
 Aplicación Android personal para grabar Geometry Dash Dual con el menor impacto posible en el rendimiento y gestionar retransmisiones.
 
-## Estado actual — 0.1.0
+## Estado actual — 0.2.0
 
-Esta primera base incluye:
-- Proyecto Android nativo en Kotlin.
-- Interfaz principal ligera con Jetpack Compose.
+### Implementado
+- Proyecto Android nativo en Kotlin y Jetpack Compose.
+- Interfaz principal ligera.
 - Acceso a YouTube Studio mediante WebView basado en Chromium.
 - Acceso al panel de creador de Twitch mediante WebView.
-- Permisos declarados para las futuras funciones de cámara, micrófono, captura y No molestar.
+- Captura de pantalla mediante MediaProjection.
+- Servicio foreground dedicado para mantener la captura mientras se cambia a otra aplicación.
+- Codificación de vídeo H.264 mediante MediaRecorder.
+- Salida MP4 en la carpeta privada de la aplicación: `Android/data/com.sfj3861.gddualapp/files/Movies/Recordings`.
+- Resolución de captura limitada a un máximo de 1920 píxeles en el lado largo para contener el consumo de recursos.
+- Botones para iniciar y detener la grabación.
 
-Todavía no incluye el motor de grabación, el launcher personalizado, la composición de cámara ni Smart Audio Cleaner. El botón de grabación permanece desactivado hasta implementar y probar esas funciones.
+### Limitaciones de esta fase
+- La captura actual es de pantalla completa. La selección y el recorte de una región requieren la siguiente etapa de composición GPU (OpenGL/EGL).
+- Esta fase graba vídeo sin audio. El micrófono y el audio interno se añadirán como pistas independientes, tal como está previsto en el diseño.
+- El botón de grabación solicita el permiso de captura de Android cada vez que se inicia una nueva sesión.
+- La compatibilidad del tamaño y la tasa de fotogramas depende del codificador del dispositivo.
+- No se ha verificado todavía una compilación APK ni el rendimiento real en el dispositivo.
 
 ## Requisitos
 
