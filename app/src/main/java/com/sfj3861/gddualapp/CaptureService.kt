@@ -56,6 +56,7 @@ class CaptureService : LifecycleService() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        super.onStartCommand(intent, flags, startId)
         if (intent?.action == ACTION_STOP) {
             stopCapture(showToast = true)
             stopSelf()
