@@ -311,7 +311,7 @@ private fun HomeScreen(
         PlatformButton("YouTube Studio", "Gestionar canal y retransmisiones", onOpenYouTube)
         PlatformButton("Twitch", "Abrir el panel del creador", onOpenTwitch)
         Spacer(Modifier.weight(1f))
-        Text("Versión 0.2.1 · Navegador restringido", color = Color(0xFF687180), style = MaterialTheme.typography.labelSmall)
+        Text("Versión 0.2.3 · Cámara opcional", color = Color(0xFF687180), style = MaterialTheme.typography.labelSmall)
     }
 }
 
