@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.media.projection.MediaProjectionManager
+import android.speech.RecognizerIntent
 import android.net.Uri
 import android.os.Bundle
 import android.webkit.CookieManager
@@ -119,6 +120,8 @@ private fun GdDualApp() {
     var isRecording by remember { mutableStateOf(false) }
     var cameraEnabled by remember { mutableStateOf(false) }
     var useFrontCamera by remember { mutableStateOf(true) }
+    var microphoneEnabled by remember { mutableStateOf(false) }
+    var recognizedSpeech by remember { mutableStateOf("") }
 
     val capturePermission = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
@@ -131,6 +134,7 @@ private fun GdDualApp() {
                 putExtra(CaptureService.EXTRA_RESULT_DATA, data)
                 putExtra(CaptureService.EXTRA_ENABLE_CAMERA, cameraEnabled)
                 putExtra(CaptureService.EXTRA_FRONT_CAMERA, useFrontCamera)
+                putExtra(CaptureService.EXTRA_ENABLE_MICROPHONE, microphoneEnabled)
             }
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
                 context.startForegroundService(serviceIntent)
@@ -141,12 +145,51 @@ private fun GdDualApp() {
         }
     }
 
-    val cameraPermission = rememberLauncherForActivityResult(
+    val microphonePermission = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
         if (granted) {
             val manager = context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
             capturePermission.launch(manager.createScreenCaptureIntent())
+        }
+    }
+
+    val speechPermission = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            speechLauncher.launch(
+                Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-ES")
+                    putExtra(RecognizerIntent.EXTRA_PROMPT, "Habla para convertir tu voz en texto")
+                    putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+                }
+            )
+        }
+    }
+
+    val speechLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == ComponentActivity.RESULT_OK) {
+            recognizedSpeech = result.data
+                ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                ?.firstOrNull()
+                .orEmpty()
+        }
+    }
+
+    val cameraPermission = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            if (microphoneEnabled && context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                microphonePermission.launch(android.Manifest.permission.RECORD_AUDIO)
+            } else {
+                val manager = context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+                capturePermission.launch(manager.createScreenCaptureIntent())
+            }
         }
     }
 
@@ -179,12 +222,29 @@ private fun GdDualApp() {
                 isRecording = isRecording,
                 cameraEnabled = cameraEnabled,
                 useFrontCamera = useFrontCamera,
+                microphoneEnabled = microphoneEnabled,
+                recognizedSpeech = recognizedSpeech,
+                onMicrophoneEnabledChange = { microphoneEnabled = it },
+                onRecognizeSpeech = {
+                    if (isRecording) return@HomeScreen
+                    if (context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                        speechLauncher.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-ES")
+                            putExtra(RecognizerIntent.EXTRA_PROMPT, "Habla para convertir tu voz en texto")
+                            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+                        })
+                    } else {
+                        speechPermission.launch(android.Manifest.permission.RECORD_AUDIO)
+                    }
+                },
                 onCameraEnabledChange = { cameraEnabled = it },
                 onCameraFacingChange = { useFrontCamera = it },
                 onStartCapture = {
-                    if (cameraEnabled && context.checkSelfPermission(android.Manifest.permission.CAMERA) != android.content.pm.PackageManager.PERMISSION_GRANTED
-                    ) {
+                    if (cameraEnabled && context.checkSelfPermission(android.Manifest.permission.CAMERA) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
                         cameraPermission.launch(android.Manifest.permission.CAMERA)
+                    } else if (microphoneEnabled && context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                        microphonePermission.launch(android.Manifest.permission.RECORD_AUDIO)
                     } else {
                         val manager = context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
                         capturePermission.launch(manager.createScreenCaptureIntent())
@@ -222,6 +282,10 @@ private fun HomeScreen(
     isRecording: Boolean,
     cameraEnabled: Boolean,
     useFrontCamera: Boolean,
+    microphoneEnabled: Boolean,
+    recognizedSpeech: String,
+    onMicrophoneEnabledChange: (Boolean) -> Unit,
+    onRecognizeSpeech: () -> Unit,
     onCameraEnabledChange: (Boolean) -> Unit,
     onCameraFacingChange: (Boolean) -> Unit,
     onStartCapture: () -> Unit,
@@ -300,8 +364,37 @@ private fun HomeScreen(
                         ) { Text("Trasera") }
                     }
                 }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Micrófono independiente", color = Color.White)
+                        Text(
+                            if (microphoneEnabled) "Audio AAC separado con reducción de ruido disponible."
+                            else "Desactivado",
+                            color = Color(0xFFADB4C0),
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    Switch(
+                        checked = microphoneEnabled,
+                        onCheckedChange = onMicrophoneEnabledChange,
+                        enabled = !isRecording
+                    )
+                }
+                OutlinedButton(
+                    onClick = onRecognizeSpeech,
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !isRecording
+                ) {
+                    Text("Reconocer voz (español)")
+                }
+                if (recognizedSpeech.isNotBlank()) {
+                    Text("Texto reconocido: $recognizedSpeech", color = Color.White, style = MaterialTheme.typography.bodySmall)
+                }
                 Text(
-                    "La cámara se guarda como pista MP4 separada. El recorte por región y la composición sobre el juego llegarán en otra fase.",
+                    "La cámara y el micrófono se guardan por separado. La reducción de ruido depende del soporte del dispositivo. El reconocimiento usa el servicio de voz de Android y se ejecuta por separado de la grabación.",
                     color = Color(0xFF778292),
                     style = MaterialTheme.typography.labelSmall
                 )
