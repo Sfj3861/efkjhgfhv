@@ -96,7 +96,12 @@ class CaptureService : LifecycleService() {
             startForeground(
                 NOTIFICATION_ID,
                 notification,
-                if (enableCamera && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {\n                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION or ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA\n                } else {\n                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION\n                }\n            )
+                if (enableCamera && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION or ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA
+                } else {
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+                }
+            )
         } else {
             startForeground(NOTIFICATION_ID, notification)
         }
