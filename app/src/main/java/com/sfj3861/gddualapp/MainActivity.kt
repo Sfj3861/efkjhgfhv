@@ -227,16 +227,17 @@ private fun GdDualApp() {
                 recognizedSpeech = recognizedSpeech,
                 onMicrophoneEnabledChange = { microphoneEnabled = it },
                 onRecognizeSpeech = {
-                    if (isRecording) return@HomeScreen
-                    if (context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                        speechLauncher.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-ES")
-                            putExtra(RecognizerIntent.EXTRA_PROMPT, "Habla para convertir tu voz en texto")
-                            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-                        })
-                    } else {
-                        speechPermission.launch(android.Manifest.permission.RECORD_AUDIO)
+                    if (!isRecording) {
+                        if (context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                            speechLauncher.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-ES")
+                                putExtra(RecognizerIntent.EXTRA_PROMPT, "Habla para convertir tu voz en texto")
+                                putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+                            })
+                        } else {
+                            speechPermission.launch(android.Manifest.permission.RECORD_AUDIO)
+                        }
                     }
                 },
                 onCameraEnabledChange = { cameraEnabled = it },
@@ -405,7 +406,7 @@ private fun HomeScreen(
         PlatformButton("YouTube Studio", "Gestionar canal y retransmisiones", onOpenYouTube)
         PlatformButton("Twitch", "Abrir el panel del creador", onOpenTwitch)
         Spacer(Modifier.weight(1f))
-        Text("Versión 0.2.3 · Cámara opcional", color = Color(0xFF687180), style = MaterialTheme.typography.labelSmall)
+        Text("Versión 0.2.4 · Audio y voz", color = Color(0xFF687180), style = MaterialTheme.typography.labelSmall)
     }
 }
 
