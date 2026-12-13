@@ -281,7 +281,7 @@ private fun HomeScreen(
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
-                    Switch(checked = cameraEnabled, onCheckedChange = onCameraEnabledChange)
+                    Switch(checked = cameraEnabled, onCheckedChange = onCameraEnabledChange, enabled = !isRecording)
                 }
                 if (cameraEnabled) {
                     Row(
@@ -291,12 +291,12 @@ private fun HomeScreen(
                         OutlinedButton(
                             onClick = { onCameraFacingChange(true) },
                             modifier = Modifier.weight(1f),
-                            enabled = !useFrontCamera
+                            enabled = !useFrontCamera && !isRecording
                         ) { Text("Frontal") }
                         OutlinedButton(
                             onClick = { onCameraFacingChange(false) },
                             modifier = Modifier.weight(1f),
-                            enabled = useFrontCamera
+                            enabled = useFrontCamera && !isRecording
                         ) { Text("Trasera") }
                     }
                 }
