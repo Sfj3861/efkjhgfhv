@@ -353,7 +353,8 @@ private fun HomeScreen(
                 )
                 Button(
                     onClick = if (isRecording) onStopCapture else onStartCapture,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = isRecording || !speechListening
                 ) {
                     Icon(
                         if (isRecording) Icons.Default.Stop else Icons.Default.Videocam,
