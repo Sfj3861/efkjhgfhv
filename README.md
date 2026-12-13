@@ -2,7 +2,7 @@
 
 Aplicación Android personal para grabar Geometry Dash Dual con el menor impacto posible en el rendimiento y gestionar retransmisiones.
 
-## Estado actual — 0.2.3
+## Estado actual — 0.2.4
 
 ### Implementado
 - Proyecto Android nativo en Kotlin y Jetpack Compose.
@@ -24,6 +24,9 @@ Aplicación Android personal para grabar Geometry Dash Dual con el menor impacto
 - Captura opcional de cámara mediante CameraX, seleccionable entre frontal y trasera.
 - Solicitud del permiso de cámara en tiempo de ejecución.
 - Grabación de cámara en un segundo archivo MP4, independiente del vídeo de pantalla, con el mismo identificador temporal.
+- Grabación opcional del micrófono en un tercer archivo M4A (AAC), independiente de la pantalla y la cámara.
+- Procesamiento de audio Android NoiseSuppressor y AcousticEchoCanceler cuando el dispositivo los ofrece y permite asociarlos a la sesión.
+- Reconocimiento de voz en español mediante el servicio de reconocimiento de Android, con preferencia por procesamiento sin conexión cuando esté disponible.
 
 ### Launcher alternativo
 La actividad `LauncherActivity` declara los intents HOME y DEFAULT. Desde el propio launcher se puede abrir el selector de inicio de Android con «Elegir como launcher predeterminado». El usuario puede elegir una imagen de fondo y marcar qué aplicaciones aparecen como accesos directos.
@@ -38,8 +41,15 @@ Esta lista blanca controla únicamente las aplicaciones mostradas y lanzadas des
 
 El filtro se aplica a la navegación principal del navegador. Los sitios permitidos todavía pueden cargar recursos técnicos de terceros (por ejemplo, imágenes, fuentes o scripts) necesarios para funcionar; esto no equivale a un cortafuegos de red que bloquee todas las conexiones secundarias.
 
+### Micrófono, reducción de ruido y reconocimiento de voz
+El micrófono se captura en un archivo `GDDual_Microphone_*.m4a` separado. La aplicación intenta activar los efectos nativos NoiseSuppressor y AcousticEchoCanceler si el dispositivo los declara disponibles. Su calidad y disponibilidad dependen del fabricante, la ruta de audio y la implementación Android; no se garantiza eliminar todo el ruido ni cancelar por completo el sonido del juego.
+
+El botón «Reconocer voz (español)» abre el servicio de reconocimiento de Android y muestra el texto devuelto. Se solicita preferencia por reconocimiento sin conexión, pero el servicio instalado puede ignorarla o necesitar conexión. El reconocimiento se ejecuta por separado: no se ofrece simultáneamente con la grabación del micrófono, porque el servicio de reconocimiento también necesita acceder al micrófono.
+
+El procesamiento avanzado Smart Audio Cleaner, que usaría el audio interno del juego como referencia para reducir específicamente ese sonido en la voz, todavía no está implementado.
+
 ### Cámara: alcance de esta fase
-La cámara se inicia junto con la captura de pantalla y se guarda como un archivo independiente llamado `GDDual_Camera_*.mp4`. No se mezcla todavía con el vídeo del juego, no hay vista previa flotante y todavía no se puede ajustar su tamaño, posición ni opacidad. La cámara no captura audio en esta fase. La composición picture-in-picture se implementará posteriormente mediante una superficie de composición GPU.
+La cámara se inicia junto con la captura de pantalla y se guarda como un archivo independiente llamado `GDDual_Camera_*.mp4`. No se mezcla todavía con el vídeo del juego, no hay vista previa flotante y todavía no se puede ajustar su tamaño, posición ni opacidad. La cámara no captura audio en esta fase; el micrófono se graba mediante una pista independiente. La composición picture-in-picture se implementará posteriormente mediante una superficie de composición GPU.
 
 ### Limitaciones de esta fase
 - La captura actual es de pantalla completa. La selección y el recorte de una región requieren la siguiente etapa de composición GPU (OpenGL/EGL).
