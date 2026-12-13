@@ -2,19 +2,29 @@
 
 Aplicación Android personal para grabar Geometry Dash Dual con el menor impacto posible en el rendimiento y gestionar retransmisiones.
 
-## Estado actual — 0.2.0
+## Estado actual — 0.2.1
 
 ### Implementado
 - Proyecto Android nativo en Kotlin y Jetpack Compose.
 - Interfaz principal ligera.
-- Acceso a YouTube Studio mediante WebView basado en Chromium.
-- Acceso al panel de creador de Twitch mediante WebView.
+- Navegador integrado basado en Android WebView (Chromium).
+- Navegación superior limitada a YouTube Studio, Google, Gmail, cuentas de Google y Twitch.
+- Bloqueo de destinos web externos y de ventanas emergentes.
+- Cookies habilitadas para permitir los flujos de inicio de sesión.
 - Captura de pantalla mediante MediaProjection.
 - Servicio foreground dedicado para mantener la captura mientras se cambia a otra aplicación.
 - Codificación de vídeo H.264 mediante MediaRecorder.
 - Salida MP4 en la carpeta privada de la aplicación: `Android/data/com.sfj3861.gddualapp/files/Movies/Recordings`.
 - Resolución de captura limitada a un máximo de 1920 píxeles en el lado largo para contener el consumo de recursos.
 - Botones para iniciar y detener la grabación.
+
+### Destinos permitidos en el navegador
+- YouTube Studio: `studio.youtube.com`.
+- Google y autenticación/cuentas: dominios de `google.com`.
+- Gmail: `gmail.com` y `mail.google.com`.
+- Twitch: dominios de `twitch.tv`.
+
+El filtro se aplica a la navegación principal del navegador. Los sitios permitidos todavía pueden cargar recursos técnicos de terceros (por ejemplo, imágenes, fuentes o scripts) necesarios para funcionar; esto no equivale a un cortafuegos de red que bloquee todas las conexiones secundarias.
 
 ### Limitaciones de esta fase
 - La captura actual es de pantalla completa. La selección y el recorte de una región requieren la siguiente etapa de composición GPU (OpenGL/EGL).
