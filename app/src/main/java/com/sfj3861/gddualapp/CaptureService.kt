@@ -44,6 +44,7 @@ class CaptureService : LifecycleService() {
     private var isRecording = false
     private var cameraProvider: ProcessCameraProvider? = null
     private var cameraRecording: Recording? = null
+    private var microphoneRecorder: MicrophoneRecorder? = null
 
     private val projectionCallback = object : MediaProjection.Callback() {
         override fun onStop() {
@@ -64,7 +65,8 @@ class CaptureService : LifecycleService() {
         if (intent?.action != ACTION_START || isRecording) return START_NOT_STICKY
 
         val enableCamera = intent.getBooleanExtra(EXTRA_ENABLE_CAMERA, false)
-        startAsForeground(enableCamera)
+        val enableMicrophone = intent.getBooleanExtra(EXTRA_ENABLE_MICROPHONE, false)
+        startAsForeground(enableCamera, enableMicrophone)
         val resultCode = intent.getIntExtra(EXTRA_RESULT_CODE, 0)
         val data = getCaptureIntent(intent)
         if (data == null) {
@@ -73,7 +75,7 @@ class CaptureService : LifecycleService() {
         }
 
         try {
-            startCapture(resultCode, data, intent.getBooleanExtra(EXTRA_ENABLE_CAMERA, false), intent.getBooleanExtra(EXTRA_FRONT_CAMERA, true))
+            startCapture(resultCode, data, enableCamera, intent.getBooleanExtra(EXTRA_FRONT_CAMERA, true), enableMicrophone)
         } catch (error: Exception) {
             Log.e(TAG, "No se pudo iniciar la captura", error)
             fail("No se pudo iniciar la grabación: ${error.localizedMessage ?: "error desconocido"}")
@@ -89,15 +91,18 @@ class CaptureService : LifecycleService() {
             intent.getParcelableExtra(EXTRA_RESULT_DATA)
         }
 
-    private fun startAsForeground(enableCamera: Boolean) {
+    private fun startAsForeground(enableCamera: Boolean, enableMicrophone: Boolean) {
         createNotificationChannel()
         val notification = buildNotification("Preparando captura…")
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startForeground(
                 NOTIFICATION_ID,
                 notification,
-                if (enableCamera && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION or ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    var serviceTypes = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+                    if (enableCamera) serviceTypes = serviceTypes or ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA
+                    if (enableMicrophone) serviceTypes = serviceTypes or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+                    serviceTypes
                 } else {
                     ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
                 }
@@ -107,7 +112,7 @@ class CaptureService : LifecycleService() {
         }
     }
 
-    private fun startCapture(resultCode: Int, data: Intent, enableCamera: Boolean, useFrontCamera: Boolean) {
+    private fun startCapture(resultCode: Int, data: Intent, enableCamera: Boolean, useFrontCamera: Boolean, enableMicrophone: Boolean) {
         val manager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
         projection = manager.getMediaProjection(resultCode, data)
             ?: throw IllegalStateException("Android no concedió MediaProjection")
@@ -168,9 +173,15 @@ class CaptureService : LifecycleService() {
 
         videoRecorder.start()
         isRecording = true
-        updateNotification(if (enableCamera) "Pantalla + cámara · pistas separadas" else "Grabando pantalla · H.264 · 60 FPS objetivo")
         if (enableCamera) startCameraRecording(directory, stamp, useFrontCamera)
-        Toast.makeText(this, if (enableCamera) "Grabación de pantalla y cámara iniciada" else "Grabación iniciada", Toast.LENGTH_SHORT).show()
+        if (enableMicrophone) startMicrophoneRecording(directory, stamp)
+        val activeTracks = buildList {
+            add("pantalla")
+            if (enableCamera) add("cámara")
+            if (enableMicrophone) add("micrófono")
+        }.joinToString(" + ")
+        updateNotification("Grabando: $activeTracks")
+        Toast.makeText(this, "Grabación iniciada: $activeTracks", Toast.LENGTH_SHORT).show()
     }
 
     private fun startCameraRecording(directory: File, stamp: String, useFrontCamera: Boolean) {
@@ -213,7 +224,25 @@ class CaptureService : LifecycleService() {
         }, ContextCompat.getMainExecutor(this))
     }
 
+    private fun startMicrophoneRecording(directory: File, stamp: String) {
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            Toast.makeText(this, "Permiso de micrófono no concedido; continúa sin pista de voz.", Toast.LENGTH_LONG).show()
+            return
+        }
+
+        val file = File(directory, "GDDual_Microphone_" + stamp + ".m4a")
+        try {
+            microphoneRecorder = MicrophoneRecorder(this, file).also { it.start() }
+        } catch (error: Exception) {
+            microphoneRecorder = null
+            Log.e(TAG, "No se pudo iniciar el micrófono", error)
+            Toast.makeText(this, "No se pudo iniciar el micrófono: " + error.localizedMessage, Toast.LENGTH_LONG).show()
+        }
+    }
+
     private fun stopCapture(showToast: Boolean) {
+        try { microphoneRecorder?.stop() } catch (error: Exception) { Log.w(TAG, "Error al detener micrófono", error) }
+        microphoneRecorder = null
         isRecording = false
         try { cameraRecording?.stop() } catch (error: Exception) { Log.w(TAG, "Error al detener cámara", error) }
         cameraRecording = null
@@ -303,6 +332,7 @@ class CaptureService : LifecycleService() {
         const val EXTRA_RESULT_DATA = "capture_result_data"
         const val EXTRA_ENABLE_CAMERA = "capture_enable_camera"
         const val EXTRA_FRONT_CAMERA = "capture_front_camera"
+        const val EXTRA_ENABLE_MICROPHONE = "capture_enable_microphone"
 
         private const val TAG = "GDDualCapture"
         private const val CHANNEL_ID = "gd_dual_capture"
