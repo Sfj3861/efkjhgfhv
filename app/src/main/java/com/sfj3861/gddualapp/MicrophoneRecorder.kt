@@ -67,22 +67,6 @@ class MicrophoneRecorder(
         }
     }
 
-    private fun releaseEffects() {
-        try {
-            noiseSuppressor?.enabled = false
-            noiseSuppressor?.release()
-        } catch (_: Exception) {
-        }
-        noiseSuppressor = null
-
-        try {
-            echoCanceler?.enabled = false
-            echoCanceler?.release()
-        } catch (_: Exception) {
-        }
-        echoCanceler = null
-    }
-
     companion object {
         private const val TAG = "GDDualMicrophone"
     }
