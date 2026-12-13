@@ -45,13 +45,17 @@ class MicrophoneRecorder(
                 val sessionId = mediaRecorder.audioSessionId
                 if (sessionId != 0) {
                     if (NoiseSuppressor.isAvailable()) {
-                        noiseSuppressor = NoiseSuppressor.create(sessionId)?.apply {
-                            enabled = true
+                        try {
+                            noiseSuppressor = NoiseSuppressor.create(sessionId)?.apply { enabled = true }
+                        } catch (error: Exception) {
+                            Log.w(TAG, "NoiseSuppressor no disponible para esta sesión", error)
                         }
                     }
                     if (AcousticEchoCanceler.isAvailable()) {
-                        echoCanceler = AcousticEchoCanceler.create(sessionId)?.apply {
-                            enabled = true
+                        try {
+                            echoCanceler = AcousticEchoCanceler.create(sessionId)?.apply { enabled = true }
+                        } catch (error: Exception) {
+                            Log.w(TAG, "AcousticEchoCanceler no disponible para esta sesión", error)
                         }
                     }
                 }
