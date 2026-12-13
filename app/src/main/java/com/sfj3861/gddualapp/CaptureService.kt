@@ -63,7 +63,8 @@ class CaptureService : LifecycleService() {
 
         if (intent?.action != ACTION_START || isRecording) return START_NOT_STICKY
 
-        startAsForeground()
+        val enableCamera = intent.getBooleanExtra(EXTRA_ENABLE_CAMERA, false)
+        startAsForeground(enableCamera)
         val resultCode = intent.getIntExtra(EXTRA_RESULT_CODE, 0)
         val data = getCaptureIntent(intent)
         if (data == null) {
@@ -88,15 +89,14 @@ class CaptureService : LifecycleService() {
             intent.getParcelableExtra(EXTRA_RESULT_DATA)
         }
 
-    private fun startAsForeground() {
+    private fun startAsForeground(enableCamera: Boolean) {
         createNotificationChannel()
         val notification = buildNotification("Preparando captura…")
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startForeground(
                 NOTIFICATION_ID,
                 notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
-            )
+                if (enableCamera && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {\n                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION or ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA\n                } else {\n                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION\n                }\n            )
         } else {
             startForeground(NOTIFICATION_ID, notification)
         }
