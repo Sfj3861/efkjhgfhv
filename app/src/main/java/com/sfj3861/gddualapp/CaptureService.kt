@@ -3,7 +3,14 @@ package com.sfj3861.gddualapp
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.app.Service
+import androidx.lifecycle.LifecycleService
+import androidx.camera.core.CameraSelector
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.video.FileOutputOptions
+import androidx.camera.video.Recorder
+import androidx.camera.video.Recording
+import androidx.camera.video.VideoCapture
+import androidx.core.content.ContextCompat
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
@@ -28,13 +35,15 @@ import java.util.Locale
  * First capture milestone: MediaProjection -> VirtualDisplay -> MediaRecorder surface.
  * Video-only intentionally: microphone/audio routing will be implemented as separate tracks.
  */
-class CaptureService : Service() {
+class CaptureService : LifecycleService() {
 
     private var recorder: MediaRecorder? = null
     private var projection: MediaProjection? = null
     private var virtualDisplay: VirtualDisplay? = null
     private var outputFile: File? = null
     private var isRecording = false
+    private var cameraProvider: ProcessCameraProvider? = null
+    private var cameraRecording: Recording? = null
 
     private val projectionCallback = object : MediaProjection.Callback() {
         override fun onStop() {
@@ -63,7 +72,7 @@ class CaptureService : Service() {
         }
 
         try {
-            startCapture(resultCode, data)
+            startCapture(resultCode, data, intent.getBooleanExtra(EXTRA_ENABLE_CAMERA, false), intent.getBooleanExtra(EXTRA_FRONT_CAMERA, true))
         } catch (error: Exception) {
             Log.e(TAG, "No se pudo iniciar la captura", error)
             fail("No se pudo iniciar la grabación: ${error.localizedMessage ?: "error desconocido"}")
@@ -93,7 +102,7 @@ class CaptureService : Service() {
         }
     }
 
-    private fun startCapture(resultCode: Int, data: Intent) {
+    private fun startCapture(resultCode: Int, data: Intent, enableCamera: Boolean, useFrontCamera: Boolean) {
         val manager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
         projection = manager.getMediaProjection(resultCode, data)
             ?: throw IllegalStateException("Android no concedió MediaProjection")
@@ -154,12 +163,57 @@ class CaptureService : Service() {
 
         videoRecorder.start()
         isRecording = true
-        updateNotification("Grabando pantalla · H.264 · 60 FPS objetivo")
-        Toast.makeText(this, "Grabación iniciada", Toast.LENGTH_SHORT).show()
+        updateNotification(if (enableCamera) "Pantalla + cámara · pistas separadas" else "Grabando pantalla · H.264 · 60 FPS objetivo")
+        if (enableCamera) startCameraRecording(directory, stamp, useFrontCamera)
+        Toast.makeText(this, if (enableCamera) "Grabación de pantalla y cámara iniciada" else "Grabación iniciada", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun startCameraRecording(directory: File, stamp: String, useFrontCamera: Boolean) {
+        if (checkSelfPermission(android.Manifest.permission.CAMERA) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            Toast.makeText(this, "Permiso de cámara no concedido; continúa solo la grabación de pantalla.", Toast.LENGTH_LONG).show()
+            return
+        }
+
+        val providerFuture = ProcessCameraProvider.getInstance(this)
+        providerFuture.addListener({
+            try {
+                val provider = providerFuture.get()
+                cameraProvider = provider
+                val recorder = Recorder.Builder().build()
+                val videoCapture = VideoCapture.withOutput(recorder)
+                val selector = CameraSelector.Builder()
+                    .requireLensFacing(if (useFrontCamera) CameraSelector.LENS_FACING_FRONT else CameraSelector.LENS_FACING_BACK)
+                    .build()
+                provider.unbindAll()
+                provider.bindToLifecycle(this, selector, videoCapture)
+                val cameraFile = File(directory, "GDDual_Camera_" + stamp + ".mp4")
+                val outputOptions = FileOutputOptions.Builder(cameraFile).build()
+                cameraRecording = recorder.prepareRecording(this, outputOptions)
+                    .start(ContextCompat.getMainExecutor(this)) { event ->
+                        if (event is androidx.camera.video.VideoRecordEvent.Finalize) {
+                            if (event.hasError()) {
+                                Log.e(TAG, "La grabación de cámara terminó con error: " + event.error)
+                                cameraFile.delete()
+                                Toast.makeText(this, "La cámara no pudo guardar el vídeo.", Toast.LENGTH_LONG).show()
+                            } else {
+                                Log.i(TAG, "Vídeo de cámara guardado: " + cameraFile.absolutePath)
+                            }
+                        }
+                    }
+                updateNotification("Pantalla + cámara · archivos MP4 separados")
+            } catch (error: Exception) {
+                Log.e(TAG, "No se pudo iniciar la cámara", error)
+                Toast.makeText(this, "No se pudo iniciar la cámara: " + error.localizedMessage, Toast.LENGTH_LONG).show()
+            }
+        }, ContextCompat.getMainExecutor(this))
     }
 
     private fun stopCapture(showToast: Boolean) {
         isRecording = false
+        try { cameraRecording?.stop() } catch (error: Exception) { Log.w(TAG, "Error al detener cámara", error) }
+        cameraRecording = null
+        try { cameraProvider?.unbindAll() } catch (_: Exception) { }
+        cameraProvider = null
 
         try {
             virtualDisplay?.release()
@@ -242,6 +296,8 @@ class CaptureService : Service() {
         const val ACTION_STOP = "com.sfj3861.gddualapp.action.STOP_CAPTURE"
         const val EXTRA_RESULT_CODE = "capture_result_code"
         const val EXTRA_RESULT_DATA = "capture_result_data"
+        const val EXTRA_ENABLE_CAMERA = "capture_enable_camera"
+        const val EXTRA_FRONT_CAMERA = "capture_front_camera"
 
         private const val TAG = "GDDualCapture"
         private const val CHANNEL_ID = "gd_dual_capture"
