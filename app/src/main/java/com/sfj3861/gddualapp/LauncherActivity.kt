@@ -1,10 +1,12 @@
 package com.sfj3861.gddualapp
 
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.widget.ImageView
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -51,6 +53,9 @@ class LauncherActivity : ComponentActivity() {
                 LauncherHome(
                     onLaunchApp = { packageName ->
                         packageManager.getLaunchIntentForPackage(packageName)?.let { startActivity(it) }
+                    },
+                    onChooseAsHome = {
+                        startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
                     }
                 )
             }
@@ -59,10 +64,17 @@ class LauncherActivity : ComponentActivity() {
 }
 
 @Composable
-private fun LauncherHome(onLaunchApp: (String) -> Unit) {
+private fun LauncherHome(
+    onLaunchApp: (String) -> Unit,
+    onChooseAsHome: () -> Unit
+) {
     val context = LocalContext.current
-    val prefs = remember { context.getSharedPreferences("launcher_preferences", ComponentActivity.MODE_PRIVATE) }
-    var wallpaperUri by remember { mutableStateOf(prefs.getString("wallpaper_uri", null)?.let(Uri::parse)) }
+    val prefs = remember {
+        context.getSharedPreferences("launcher_preferences", Context.MODE_PRIVATE)
+    }
+    var wallpaperUri by remember {
+        mutableStateOf(prefs.getString("wallpaper_uri", null)?.let(Uri::parse))
+    }
     var allowedPackages by remember {
         mutableStateOf(prefs.getStringSet("allowed_packages", emptySet())?.toSet() ?: emptySet())
     }
@@ -166,6 +178,12 @@ private fun LauncherHome(onLaunchApp: (String) -> Unit) {
                         ) {
                             Text("Aplicaciones")
                         }
+                    }
+                    OutlinedButton(
+                        onClick = onChooseAsHome,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Elegir como launcher predeterminado")
                     }
                     Text(
                         "Este es un launcher alternativo. No bloquea aplicaciones abiertas desde otras partes de Android.",
