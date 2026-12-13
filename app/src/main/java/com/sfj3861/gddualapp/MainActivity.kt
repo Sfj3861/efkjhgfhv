@@ -1,6 +1,7 @@
 package com.sfj3861.gddualapp
 
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.media.projection.MediaProjectionManager
@@ -176,7 +177,7 @@ private fun GdDualApp() {
         contract = ActivityResultContracts.StartActivityForResult()
     ) { result ->
         val data = result.data
-        if (result.resultCode == ComponentActivity.RESULT_OK && data != null) {
+        if (result.resultCode == Activity.RESULT_OK && data != null) {
             val serviceIntent = Intent(context, CaptureService::class.java).apply {
                 action = CaptureService.ACTION_START
                 putExtra(CaptureService.EXTRA_RESULT_CODE, result.resultCode)
