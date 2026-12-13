@@ -182,9 +182,7 @@ private fun GdDualApp() {
                 onCameraEnabledChange = { cameraEnabled = it },
                 onCameraFacingChange = { useFrontCamera = it },
                 onStartCapture = {
-                    if (cameraEnabled && androidx.core.content.ContextCompat.checkSelfPermission(
-                            context, android.Manifest.permission.CAMERA
-                        ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                    if (cameraEnabled && context.checkSelfPermission(android.Manifest.permission.CAMERA) != android.content.pm.PackageManager.PERMISSION_GRANTED
                     ) {
                         cameraPermission.launch(android.Manifest.permission.CAMERA)
                     } else {
