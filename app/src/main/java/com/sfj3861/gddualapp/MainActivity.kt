@@ -4,9 +4,11 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.media.projection.MediaProjectionManager
+import android.net.Uri
 import android.os.Bundle
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
@@ -41,6 +43,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,6 +56,43 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 
 private enum class AppPage { HOME, YOUTUBE, TWITCH }
+
+/**
+ * Top-level browser destinations are deliberately limited to these services.
+ * Google sign-in and account pages are included because YouTube Studio and
+ * Twitch may redirect users through their authentication flows.
+ */
+private object BrowserAllowlist {
+    private val exactHosts = setOf(
+        "studio.youtube.com",
+        "google.com",
+        "www.google.com",
+        "accounts.google.com",
+        "myaccount.google.com",
+        "mail.google.com",
+        "gmail.com",
+        "www.gmail.com",
+        "twitch.tv",
+        "www.twitch.tv",
+        "dashboard.twitch.tv",
+        "id.twitch.tv"
+    )
+
+    private val allowedSubdomainRoots = setOf(
+        "google.com",
+        "gmail.com",
+        "twitch.tv"
+    )
+
+    fun allows(uri: Uri): Boolean {
+        if (uri.scheme != "https") return false
+        val host = uri.host?.lowercase() ?: return false
+        if (host in exactHosts) return true
+        return allowedSubdomainRoots.any { root ->
+            host.endsWith(".$root")
+        }
+    }
+}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -211,7 +252,7 @@ private fun HomeScreen(
         PlatformButton("YouTube Studio", "Gestionar canal y retransmisiones", onOpenYouTube)
         PlatformButton("Twitch", "Abrir el panel del creador", onOpenTwitch)
         Spacer(Modifier.weight(1f))
-        Text("Versión 0.2.0 · Captura inicial", color = Color(0xFF687180), style = MaterialTheme.typography.labelSmall)
+        Text("Versión 0.2.1 · Navegador restringido", color = Color(0xFF687180), style = MaterialTheme.typography.labelSmall)
     }
 }
 
@@ -239,13 +280,39 @@ private fun BrowserScreen(
             settings.domStorageEnabled = true
             settings.loadsImagesAutomatically = true
             settings.mediaPlaybackRequiresUserGesture = true
+            settings.setSupportMultipleWindows(false)
+            settings.javaScriptCanOpenWindowsAutomatically = false
             CookieManager.getInstance().setAcceptCookie(true)
             CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-            webViewClient = WebViewClient()
-            webChromeClient = WebChromeClient()
+
+            webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(
+                    view: WebView,
+                    request: WebResourceRequest
+                ): Boolean {
+                    // Returning true blocks every non-allowlisted top-level navigation.
+                    return !BrowserAllowlist.allows(request.url)
+                }
+
+                @Suppress("DEPRECATION")
+                override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean {
+                    return !BrowserAllowlist.allows(Uri.parse(url))
+                }
+            }
+
+            webChromeClient = object : WebChromeClient() {
+                // Prevent pages from opening unrestricted pop-up windows.
+                override fun onCreateWindow(
+                    view: WebView?,
+                    isDialog: Boolean,
+                    isUserGesture: Boolean,
+                    resultMsg: android.os.Message?
+                ): Boolean = false
+            }
         }
     }
-    androidx.compose.runtime.DisposableEffect(view) {
+
+    DisposableEffect(view) {
         onWebViewReady(view)
         onDispose {
             view.stopLoading()
@@ -253,9 +320,15 @@ private fun BrowserScreen(
             view.destroy()
         }
     }
+
+    LaunchedEffect(initialUrl) {
+        if (BrowserAllowlist.allows(Uri.parse(initialUrl))) {
+            view.loadUrl(initialUrl)
+        }
+    }
+
     AndroidView(
         modifier = modifier.fillMaxSize().background(Color.White),
-        factory = { view },
-        update = { current -> if (current.url != initialUrl) current.loadUrl(initialUrl) }
+        factory = { view }
     )
 }
