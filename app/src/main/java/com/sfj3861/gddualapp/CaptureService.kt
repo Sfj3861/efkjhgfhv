@@ -1,0 +1,245 @@
+package com.sfj3861.gddualapp
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.hardware.display.DisplayManager
+import android.hardware.display.VirtualDisplay
+import android.media.MediaRecorder
+import android.media.projection.MediaProjection
+import android.media.projection.MediaProjectionManager
+import android.os.Build
+import android.os.Environment
+import android.os.IBinder
+import android.util.DisplayMetrics
+import android.util.Log
+import android.view.WindowManager
+import android.widget.Toast
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/**
+ * First capture milestone: MediaProjection -> VirtualDisplay -> MediaRecorder surface.
+ * Video-only intentionally: microphone/audio routing will be implemented as separate tracks.
+ */
+class CaptureService : Service() {
+
+    private var recorder: MediaRecorder? = null
+    private var projection: MediaProjection? = null
+    private var virtualDisplay: VirtualDisplay? = null
+    private var outputFile: File? = null
+    private var isRecording = false
+
+    private val projectionCallback = object : MediaProjection.Callback() {
+        override fun onStop() {
+            stopCapture(showToast = false)
+            stopSelf()
+        }
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP) {
+            stopCapture(showToast = true)
+            stopSelf()
+            return START_NOT_STICKY
+        }
+
+        if (intent?.action != ACTION_START || isRecording) return START_NOT_STICKY
+
+        startAsForeground()
+        val resultCode = intent.getIntExtra(EXTRA_RESULT_CODE, 0)
+        val data = getCaptureIntent(intent)
+        if (data == null) {
+            fail("No se recibió el permiso de captura de pantalla.")
+            return START_NOT_STICKY
+        }
+
+        try {
+            startCapture(resultCode, data)
+        } catch (error: Exception) {
+            Log.e(TAG, "No se pudo iniciar la captura", error)
+            fail("No se pudo iniciar la grabación: ${error.localizedMessage ?: "error desconocido"}")
+        }
+        return START_NOT_STICKY
+    }
+
+    @Suppress("DEPRECATION")
+    private fun getCaptureIntent(intent: Intent): Intent? =
+        if (Build.VERSION.SDK_INT >= 33) {
+            intent.getParcelableExtra(EXTRA_RESULT_DATA, Intent::class.java)
+        } else {
+            intent.getParcelableExtra(EXTRA_RESULT_DATA)
+        }
+
+    private fun startAsForeground() {
+        createNotificationChannel()
+        val notification = buildNotification("Preparando captura…")
+        if (Build.VERSION.SDK_INT >=  Q) {
+            startForeground(
+                NOTIFICATION_ID,
+                notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+            )
+        } else {
+            startForeground(NOTIFICATION_ID, notification)
+        }
+    }
+
+    private fun startCapture(resultCode: Int, data: Intent) {
+        val manager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+        projection = manager.getMediaProjection(resultCode, data)
+            ?: throw IllegalStateException("Android no concedió MediaProjection")
+
+        val metrics = DisplayMetrics()
+        @Suppress("DEPRECATION")
+        (getSystemService(Context.WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(metrics)
+
+        val width = (metrics.widthPixels / 2) * 2
+        val height = (metrics.heightPixels / 2) * 2
+        val density = metrics.densityDpi
+        require(width > 0 && height > 0) { "Resolución de pantalla no válida" }
+
+        val directory = File(getExternalFilesDir(Environment.DIRECTORY_MOVIES), "Recordings")
+        if (!directory.exists() && !directory.mkdirs()) {
+            throw IllegalStateException("No se pudo crear la carpeta de grabaciones")
+        }
+        val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+        outputFile = File(directory, "GDDual_${stamp}.mp4")
+
+        val videoRecorder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            MediaRecorder(this)
+        } else {
+            @Suppress("DEPRECATION")
+            MediaRecorder()
+        }
+        recorder = videoRecorder
+
+        videoRecorder.setVideoSource(MediaRecorder.VideoSource.SURFACE)
+        videoRecorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+        videoRecorder.setOutputFile(outputFile!!.absolutePath)
+        videoRecorder.setVideoEncoder(MediaRecorder.VideoEncoder.H264)
+        videoRecorder.setVideoSize(width, height)
+        videoRecorder.setVideoFrameRate(60)
+        val pixels = width.toLong() * height.toLong()
+        val bitRate = (pixels * 60L / 8L).coerceIn(6_000_000L, 24_000_000L).toInt()
+        videoRecorder.setVideoEncodingBitRate(bitRate)
+        videoRecorder.prepare()
+
+        val surface = videoRecorder.surface
+        projection?.registerCallback(projectionCallback, null)
+        virtualDisplay = projection?.createVirtualDisplay(
+            "GD Dual app screen capture",
+            width,
+            height,
+            density,
+            DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
+            surface,
+            null,
+            null
+        ) ?: throw IllegalStateException("No se pudo crear la pantalla virtual")
+
+        videoRecorder.start()
+        isRecording = true
+        updateNotification("Grabando pantalla · 60 FPS objetivo")
+        Toast.makeText(this, "Grabación iniciada", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun stopCapture(showToast: Boolean) {
+        if (!isRecording && recorder == null && projection == null) return
+        isRecording = false
+
+        try {
+            virtualDisplay?.release()
+        } catch (_: Exception) {
+        }
+        virtualDisplay = null
+
+        try {
+            recorder?.stop()
+        } catch (error: RuntimeException) {
+            outputFile?.delete()
+            Log.w(TAG, "Grabación demasiado corta o inválida; archivo descartado", error)
+        }
+        try {
+            recorder?.reset()
+            recorder?.release()
+        } catch (_: Exception) {
+        }
+        recorder = null
+
+        try {
+            projection?.unregisterCallback(projectionCallback)
+            projection?.stop()
+        } catch (_: Exception) {
+        }
+        projection = null
+
+        val savedFile = outputFile
+        outputFile = null
+        if (showToast && savedFile?.exists() == true) {
+            Toast.makeText(this, "Vídeo guardado en: ${savedFile.absolutePath}", Toast.LENGTH_LONG).show()
+        }
+        stopForeground(STOP_FOREGROUND_REMOVE)
+    }
+
+    private fun fail(message: String) {
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+        stopCapture(showToast = false)
+        stopSelf()
+    }
+
+    private fun createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(
+                CHANNEL_ID,
+                "Grabación de pantalla",
+                NotificationManager.IMPORTANCE_LOW
+            )
+            getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        }
+    }
+
+    private fun buildNotification(text: String): Notification {
+        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Notification.Builder(this, CHANNEL_ID)
+        } else {
+            @Suppress("DEPRECATION")
+            Notification.Builder(this)
+        }
+        return builder
+            .setContentTitle("GD Dual app")
+            .setContentText(text)
+            .setSmallIcon(android.R.drawable.presence_video_online)
+            .setOngoing(true)
+            .build()
+    }
+
+    private fun updateNotification(text: String) {
+        getSystemService(NotificationManager::class.java)
+            .notify(NOTIFICATION_ID, buildNotification(text))
+    }
+
+    override fun onDestroy() {
+        stopCapture(showToast = false)
+        super.onDestroy()
+    }
+
+    companion object {
+        const val ACTION_START = "com.sfj3861.gddualapp.action.START_CAPTURE"
+        const val ACTION_STOP = "com.sfj3861.gddualapp.action.STOP_CAPTURE"
+        const val EXTRA_RESULT_CODE = "capture_result_code"
+        const val EXTRA_RESULT_DATA = "capture_result_data"
+
+        private const val TAG = "GDDualCapture"
+        private const val CHANNEL_ID = "gd_dual_capture"
+        private const val NOTIFICATION_ID = 4102
+    }
+}
