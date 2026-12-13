@@ -40,6 +40,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -116,6 +117,8 @@ private fun GdDualApp() {
     var browserTitle by remember { mutableStateOf("YouTube Studio") }
     var webView by remember { mutableStateOf<WebView?>(null) }
     var isRecording by remember { mutableStateOf(false) }
+    var cameraEnabled by remember { mutableStateOf(false) }
+    var useFrontCamera by remember { mutableStateOf(true) }
 
     val capturePermission = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
@@ -126,6 +129,8 @@ private fun GdDualApp() {
                 action = CaptureService.ACTION_START
                 putExtra(CaptureService.EXTRA_RESULT_CODE, result.resultCode)
                 putExtra(CaptureService.EXTRA_RESULT_DATA, data)
+                putExtra(CaptureService.EXTRA_ENABLE_CAMERA, cameraEnabled)
+                putExtra(CaptureService.EXTRA_FRONT_CAMERA, useFrontCamera)
             }
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
                 context.startForegroundService(serviceIntent)
@@ -133,6 +138,15 @@ private fun GdDualApp() {
                 context.startService(serviceIntent)
             }
             isRecording = true
+        }
+    }
+
+    val cameraPermission = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            val manager = context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+            capturePermission.launch(manager.createScreenCaptureIntent())
         }
     }
 
@@ -163,9 +177,20 @@ private fun GdDualApp() {
             AppPage.HOME -> HomeScreen(
                 modifier = Modifier.padding(padding),
                 isRecording = isRecording,
+                cameraEnabled = cameraEnabled,
+                useFrontCamera = useFrontCamera,
+                onCameraEnabledChange = { cameraEnabled = it },
+                onCameraFacingChange = { useFrontCamera = it },
                 onStartCapture = {
-                    val manager = context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-                    capturePermission.launch(manager.createScreenCaptureIntent())
+                    if (cameraEnabled && androidx.core.content.ContextCompat.checkSelfPermission(
+                            context, android.Manifest.permission.CAMERA
+                        ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                    ) {
+                        cameraPermission.launch(android.Manifest.permission.CAMERA)
+                    } else {
+                        val manager = context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+                        capturePermission.launch(manager.createScreenCaptureIntent())
+                    }
                 },
                 onStopCapture = {
                     context.startService(Intent(context, CaptureService::class.java).apply {
@@ -197,6 +222,10 @@ private fun GdDualApp() {
 private fun HomeScreen(
     modifier: Modifier = Modifier,
     isRecording: Boolean,
+    cameraEnabled: Boolean,
+    useFrontCamera: Boolean,
+    onCameraEnabledChange: (Boolean) -> Unit,
+    onCameraFacingChange: (Boolean) -> Unit,
     onStartCapture: () -> Unit,
     onStopCapture: () -> Unit,
     onOpenYouTube: () -> Unit,
@@ -241,8 +270,40 @@ private fun HomeScreen(
                     )
                     Text(if (isRecording) "  DETENER Y GUARDAR" else "  GRABAR PANTALLA")
                 }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Cámara adicional", color = Color.White)
+                        Text(
+                            if (cameraEnabled) "Se guardará en un MP4 independiente."
+                            else "Desactivada",
+                            color = Color(0xFFADB4C0),
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    Switch(checked = cameraEnabled, onCheckedChange = onCameraEnabledChange)
+                }
+                if (cameraEnabled) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = { onCameraFacingChange(true) },
+                            modifier = Modifier.weight(1f),
+                            enabled = !useFrontCamera
+                        ) { Text("Frontal") }
+                        OutlinedButton(
+                            onClick = { onCameraFacingChange(false) },
+                            modifier = Modifier.weight(1f),
+                            enabled = useFrontCamera
+                        ) { Text("Trasera") }
+                    }
+                }
                 Text(
-                    "Primera fase: pantalla completa, vídeo sin audio. El recorte por región se añadirá con composición GPU.",
+                    "La cámara se guarda como pista MP4 separada. El recorte por región y la composición sobre el juego llegarán en otra fase.",
                     color = Color(0xFF778292),
                     style = MaterialTheme.typography.labelSmall
                 )
