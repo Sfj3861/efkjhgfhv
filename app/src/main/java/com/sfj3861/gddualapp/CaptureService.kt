@@ -82,7 +82,7 @@ class CaptureService : Service() {
     private fun startAsForeground() {
         createNotificationChannel()
         val notification = buildNotification("Preparando captura…")
-        if (Build.VERSION.SDK_INT >=  Q) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startForeground(
                 NOTIFICATION_ID,
                 notification,
@@ -102,10 +102,16 @@ class CaptureService : Service() {
         @Suppress("DEPRECATION")
         (getSystemService(Context.WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(metrics)
 
-        val width = (metrics.widthPixels / 2) * 2
-        val height = (metrics.heightPixels / 2) * 2
+        val sourceWidth = metrics.widthPixels
+        val sourceHeight = metrics.heightPixels
+        require(sourceWidth > 0 && sourceHeight > 0) { "Resolución de pantalla no válida" }
+
+        // Cap the encoder input to 1920 px on its longest side to reduce GPU/codec load.
+        // VirtualDisplay scales the mirrored display into this output size.
+        val scale = minOf(1f, 1920f / maxOf(sourceWidth, sourceHeight))
+        val width = ((sourceWidth * scale).toInt() / 16) * 16
+        val height = ((sourceHeight * scale).toInt() / 16) * 16
         val density = metrics.densityDpi
-        require(width > 0 && height > 0) { "Resolución de pantalla no válida" }
 
         val directory = File(getExternalFilesDir(Environment.DIRECTORY_MOVIES), "Recordings")
         if (!directory.exists() && !directory.mkdirs()) {
@@ -148,7 +154,7 @@ class CaptureService : Service() {
 
         videoRecorder.start()
         isRecording = true
-        updateNotification("Grabando pantalla · 60 FPS objetivo")
+        updateNotification("Grabando pantalla · H.264 · 60 FPS objetivo")
         Toast.makeText(this, "Grabación iniciada", Toast.LENGTH_SHORT).show()
     }
 
