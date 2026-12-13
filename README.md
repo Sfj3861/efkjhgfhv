@@ -2,7 +2,7 @@
 
 Aplicación Android personal para grabar Geometry Dash Dual con el menor impacto posible en el rendimiento y gestionar retransmisiones.
 
-## Estado actual — 0.2.1
+## Estado actual — 0.2.2
 
 ### Implementado
 - Proyecto Android nativo en Kotlin y Jetpack Compose.
@@ -11,12 +11,21 @@ Aplicación Android personal para grabar Geometry Dash Dual con el menor impacto
 - Navegación superior limitada a YouTube Studio, Google, Gmail, cuentas de Google y Twitch.
 - Bloqueo de destinos web externos y de ventanas emergentes.
 - Cookies habilitadas para permitir los flujos de inicio de sesión.
+- Launcher alternativo de Android, seleccionable como aplicación de inicio predeterminada.
+- Selección de una imagen personal como fondo del launcher, con permiso persistente de lectura.
+- Selector de aplicaciones instaladas y lista de aplicaciones permitidas persistida localmente.
+- Accesos directos en el launcher para abrir las aplicaciones seleccionadas.
 - Captura de pantalla mediante MediaProjection.
 - Servicio foreground dedicado para mantener la captura mientras se cambia a otra aplicación.
 - Codificación de vídeo H.264 mediante MediaRecorder.
 - Salida MP4 en la carpeta privada de la aplicación: `Android/data/com.sfj3861.gddualapp/files/Movies/Recordings`.
 - Resolución de captura limitada a un máximo de 1920 píxeles en el lado largo para contener el consumo de recursos.
 - Botones para iniciar y detener la grabación.
+
+### Launcher alternativo
+La actividad `LauncherActivity` declara los intents HOME y DEFAULT. Desde el propio launcher se puede abrir el selector de inicio de Android con «Elegir como launcher predeterminado». El usuario puede elegir una imagen de fondo y marcar qué aplicaciones aparecen como accesos directos.
+
+Esta lista blanca controla únicamente las aplicaciones mostradas y lanzadas desde el launcher de GD Dual app. **No es un modo quiosco ni bloquea el acceso a otras aplicaciones desde notificaciones, ajustes, recientes u otras rutas de Android.** Para volver al escritorio anterior, se puede cambiar la aplicación de inicio predeterminada desde los ajustes de Android.
 
 ### Destinos permitidos en el navegador
 - YouTube Studio: `studio.youtube.com`.
