@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.Intent
 import android.media.projection.MediaProjectionManager
 import android.speech.RecognizerIntent
+import android.speech.RecognitionListener
+import android.speech.SpeechRecognizer
 import android.net.Uri
 import android.os.Bundle
 import android.webkit.CookieManager
@@ -122,6 +124,53 @@ private fun GdDualApp() {
     var useFrontCamera by remember { mutableStateOf(true) }
     var microphoneEnabled by remember { mutableStateOf(false) }
     var recognizedSpeech by remember { mutableStateOf("") }
+    var speechListening by remember { mutableStateOf(false) }
+    val speechRecognizer = remember(context) {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S &&
+            SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
+        ) {
+            SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
+        } else {
+            SpeechRecognizer.createSpeechRecognizer(context)
+        }
+    }
+    val speechIntent = remember {
+        Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-ES")
+            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+        }
+    }
+
+    DisposableEffect(speechRecognizer) {
+        speechRecognizer.setRecognitionListener(object : RecognitionListener {
+            override fun onReadyForSpeech(params: Bundle?) { speechListening = true }
+            override fun onBeginningOfSpeech() { speechListening = true }
+            override fun onRmsChanged(rmsdB: Float) {}
+            override fun onBufferReceived(buffer: ByteArray?) {}
+            override fun onEndOfSpeech() { speechListening = false }
+            override fun onError(error: Int) { speechListening = false }
+            override fun onResults(results: Bundle?) {
+                speechListening = false
+                recognizedSpeech = results
+                    ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                    ?.firstOrNull()
+                    .orEmpty()
+            }
+            override fun onPartialResults(partialResults: Bundle?) {
+                val partial = partialResults
+                    ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                    ?.firstOrNull()
+                if (!partial.isNullOrBlank()) recognizedSpeech = partial
+            }
+            override fun onEvent(eventType: Int, params: Bundle?) {}
+        })
+        onDispose {
+            speechRecognizer.cancel()
+            speechRecognizer.destroy()
+        }
+    }
 
     val capturePermission = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
@@ -154,31 +203,10 @@ private fun GdDualApp() {
         }
     }
 
-    val speechLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        if (result.resultCode == ComponentActivity.RESULT_OK) {
-            recognizedSpeech = result.data
-                ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
-                ?.firstOrNull()
-                .orEmpty()
-        }
-    }
-
-
     val speechPermission = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
-        if (granted) {
-            speechLauncher.launch(
-                Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-ES")
-                    putExtra(RecognizerIntent.EXTRA_PROMPT, "Habla para convertir tu voz en texto")
-                    putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-                }
-            )
-        }
+        if (granted) speechRecognizer.startListening(speechIntent)
     }
 
     val cameraPermission = rememberLauncherForActivityResult(
@@ -225,16 +253,14 @@ private fun GdDualApp() {
                 useFrontCamera = useFrontCamera,
                 microphoneEnabled = microphoneEnabled,
                 recognizedSpeech = recognizedSpeech,
+                speechListening = speechListening,
                 onMicrophoneEnabledChange = { microphoneEnabled = it },
                 onRecognizeSpeech = {
-                    if (!isRecording) {
+                    if (speechListening) {
+                        speechRecognizer.stopListening()
+                    } else if (!isRecording) {
                         if (context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                            speechLauncher.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-ES")
-                                putExtra(RecognizerIntent.EXTRA_PROMPT, "Habla para convertir tu voz en texto")
-                                putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-                            })
+                            speechRecognizer.startListening(speechIntent)
                         } else {
                             speechPermission.launch(android.Manifest.permission.RECORD_AUDIO)
                         }
@@ -286,6 +312,7 @@ private fun HomeScreen(
     useFrontCamera: Boolean,
     microphoneEnabled: Boolean,
     recognizedSpeech: String,
+    speechListening: Boolean,
     onMicrophoneEnabledChange: (Boolean) -> Unit,
     onRecognizeSpeech: () -> Unit,
     onCameraEnabledChange: (Boolean) -> Unit,
@@ -390,8 +417,9 @@ private fun HomeScreen(
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !isRecording
                 ) {
-                    Text("Reconocer voz (español)")
+                    Text(if (speechListening) "Detener reconocimiento" else "Reconocer voz (español)")
                 }
+                if (speechListening) Text("Escuchando…", color = Color(0xFF8AB4F8), style = MaterialTheme.typography.bodySmall)
                 if (recognizedSpeech.isNotBlank()) {
                     Text("Texto reconocido: $recognizedSpeech", color = Color.White, style = MaterialTheme.typography.bodySmall)
                 }
