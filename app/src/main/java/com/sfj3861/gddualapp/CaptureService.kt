@@ -159,7 +159,6 @@ class CaptureService : Service() {
     }
 
     private fun stopCapture(showToast: Boolean) {
-        if (!isRecording && recorder == null && projection == null) return
         isRecording = false
 
         try {
