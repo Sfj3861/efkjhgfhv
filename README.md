@@ -2,7 +2,7 @@
 
 Aplicación Android personal para grabar Geometry Dash Dual con el menor impacto posible en el rendimiento y gestionar retransmisiones.
 
-## Estado actual — 0.2.2
+## Estado actual — 0.2.3
 
 ### Implementado
 - Proyecto Android nativo en Kotlin y Jetpack Compose.
@@ -21,6 +21,9 @@ Aplicación Android personal para grabar Geometry Dash Dual con el menor impacto
 - Salida MP4 en la carpeta privada de la aplicación: `Android/data/com.sfj3861.gddualapp/files/Movies/Recordings`.
 - Resolución de captura limitada a un máximo de 1920 píxeles en el lado largo para contener el consumo de recursos.
 - Botones para iniciar y detener la grabación.
+- Captura opcional de cámara mediante CameraX, seleccionable entre frontal y trasera.
+- Solicitud del permiso de cámara en tiempo de ejecución.
+- Grabación de cámara en un segundo archivo MP4, independiente del vídeo de pantalla, con el mismo identificador temporal.
 
 ### Launcher alternativo
 La actividad `LauncherActivity` declara los intents HOME y DEFAULT. Desde el propio launcher se puede abrir el selector de inicio de Android con «Elegir como launcher predeterminado». El usuario puede elegir una imagen de fondo y marcar qué aplicaciones aparecen como accesos directos.
@@ -34,6 +37,9 @@ Esta lista blanca controla únicamente las aplicaciones mostradas y lanzadas des
 - Twitch: dominios de `twitch.tv`.
 
 El filtro se aplica a la navegación principal del navegador. Los sitios permitidos todavía pueden cargar recursos técnicos de terceros (por ejemplo, imágenes, fuentes o scripts) necesarios para funcionar; esto no equivale a un cortafuegos de red que bloquee todas las conexiones secundarias.
+
+### Cámara: alcance de esta fase
+La cámara se inicia junto con la captura de pantalla y se guarda como un archivo independiente llamado `GDDual_Camera_*.mp4`. No se mezcla todavía con el vídeo del juego, no hay vista previa flotante y todavía no se puede ajustar su tamaño, posición ni opacidad. La cámara no captura audio en esta fase. La composición picture-in-picture se implementará posteriormente mediante una superficie de composición GPU.
 
 ### Limitaciones de esta fase
 - La captura actual es de pantalla completa. La selección y el recorte de una región requieren la siguiente etapa de composición GPU (OpenGL/EGL).
