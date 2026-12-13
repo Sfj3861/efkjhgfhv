@@ -174,11 +174,11 @@ class CaptureService : LifecycleService() {
         videoRecorder.start()
         isRecording = true
         if (enableCamera) startCameraRecording(directory, stamp, useFrontCamera)
-        if (enableMicrophone) startMicrophoneRecording(directory, stamp)
+        val microphoneStarted = enableMicrophone && startMicrophoneRecording(directory, stamp)
         val activeTracks = buildList {
             add("pantalla")
             if (enableCamera) add("cámara")
-            if (enableMicrophone) add("micrófono")
+            if (microphoneStarted) add("micrófono")
         }.joinToString(" + ")
         updateNotification("Grabando: $activeTracks")
         Toast.makeText(this, "Grabación iniciada: $activeTracks", Toast.LENGTH_SHORT).show()
@@ -216,7 +216,6 @@ class CaptureService : LifecycleService() {
                             }
                         }
                     }
-                updateNotification("Pantalla + cámara · archivos MP4 separados")
             } catch (error: Exception) {
                 Log.e(TAG, "No se pudo iniciar la cámara", error)
                 Toast.makeText(this, "No se pudo iniciar la cámara: " + error.localizedMessage, Toast.LENGTH_LONG).show()
@@ -224,19 +223,21 @@ class CaptureService : LifecycleService() {
         }, ContextCompat.getMainExecutor(this))
     }
 
-    private fun startMicrophoneRecording(directory: File, stamp: String) {
+    private fun startMicrophoneRecording(directory: File, stamp: String): Boolean {
         if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             Toast.makeText(this, "Permiso de micrófono no concedido; continúa sin pista de voz.", Toast.LENGTH_LONG).show()
-            return
+            return false
         }
 
         val file = File(directory, "GDDual_Microphone_" + stamp + ".m4a")
         try {
             microphoneRecorder = MicrophoneRecorder(this, file).also { it.start() }
+            return true
         } catch (error: Exception) {
             microphoneRecorder = null
             Log.e(TAG, "No se pudo iniciar el micrófono", error)
             Toast.makeText(this, "No se pudo iniciar el micrófono: " + error.localizedMessage, Toast.LENGTH_LONG).show()
+            return false
         }
     }
 
