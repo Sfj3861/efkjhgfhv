@@ -1,6 +1,9 @@
 package com.sfj3861.gddualapp
 
 import android.annotation.SuppressLint
+import android.content.Context
+import android.content.Intent
+import android.media.projection.MediaProjectionManager
 import android.os.Bundle
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
@@ -8,7 +11,9 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -20,6 +25,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -35,7 +41,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,10 +69,31 @@ class MainActivity : ComponentActivity() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun GdDualApp() {
+    val context = LocalContext.current
     var page by remember { mutableStateOf(AppPage.HOME) }
     var browserUrl by remember { mutableStateOf("https://studio.youtube.com/") }
     var browserTitle by remember { mutableStateOf("YouTube Studio") }
     var webView by remember { mutableStateOf<WebView?>(null) }
+    var isRecording by remember { mutableStateOf(false) }
+
+    val capturePermission = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val data = result.data
+        if (result.resultCode == ComponentActivity.RESULT_OK && data != null) {
+            val serviceIntent = Intent(context, CaptureService::class.java).apply {
+                action = CaptureService.ACTION_START
+                putExtra(CaptureService.EXTRA_RESULT_CODE, result.resultCode)
+                putExtra(CaptureService.EXTRA_RESULT_DATA, data)
+            }
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                context.startForegroundService(serviceIntent)
+            } else {
+                context.startService(serviceIntent)
+            }
+            isRecording = true
+        }
+    }
 
     BackHandler(enabled = page != AppPage.HOME || webView?.canGoBack() == true) {
         if (page != AppPage.HOME && webView?.canGoBack() == true) webView?.goBack()
@@ -95,6 +121,17 @@ private fun GdDualApp() {
         when (page) {
             AppPage.HOME -> HomeScreen(
                 modifier = Modifier.padding(padding),
+                isRecording = isRecording,
+                onStartCapture = {
+                    val manager = context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+                    capturePermission.launch(manager.createScreenCaptureIntent())
+                },
+                onStopCapture = {
+                    context.startService(Intent(context, CaptureService::class.java).apply {
+                        action = CaptureService.ACTION_STOP
+                    })
+                    isRecording = false
+                },
                 onOpenYouTube = {
                     browserTitle = "YouTube Studio"
                     browserUrl = "https://studio.youtube.com/"
@@ -118,6 +155,9 @@ private fun GdDualApp() {
 @Composable
 private fun HomeScreen(
     modifier: Modifier = Modifier,
+    isRecording: Boolean,
+    onStartCapture: () -> Unit,
+    onStopCapture: () -> Unit,
     onOpenYouTube: () -> Unit,
     onOpenTwitch: () -> Unit
 ) {
@@ -137,25 +177,41 @@ private fun HomeScreen(
         ) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Default.Videocam, contentDescription = null, tint = Color(0xFF8AB4F8))
-                    Text("Grabación", color = Color.White, style = MaterialTheme.typography.titleMedium)
+                    Icon(
+                        if (isRecording) Icons.Default.Stop else Icons.Default.Videocam,
+                        contentDescription = null,
+                        tint = if (isRecording) Color(0xFFFF7777) else Color(0xFF8AB4F8)
+                    )
+                    Text("Motor de captura", color = Color.White, style = MaterialTheme.typography.titleMedium)
                 }
                 Text(
-                    "El motor de captura se implementará en la siguiente fase. Esta versión prepara la aplicación y sus plataformas web.",
+                    if (isRecording) "Captura de pantalla activa. El vídeo se está guardando en la carpeta privada de la aplicación."
+                    else "Captura de pantalla mediante MediaProjection y codificación H.264 por hardware.",
                     color = Color(0xFFADB4C0),
                     style = MaterialTheme.typography.bodySmall
                 )
-                Button(onClick = {}, enabled = false) {
-                    Icon(Icons.Default.Videocam, contentDescription = null)
-                    Text("  GRABAR — próximamente")
+                Button(
+                    onClick = if (isRecording) onStopCapture else onStartCapture,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(
+                        if (isRecording) Icons.Default.Stop else Icons.Default.Videocam,
+                        contentDescription = null
+                    )
+                    Text(if (isRecording) "  DETENER Y GUARDAR" else "  GRABAR PANTALLA")
                 }
+                Text(
+                    "Primera fase: pantalla completa, vídeo sin audio. El recorte por región se añadirá con composición GPU.",
+                    color = Color(0xFF778292),
+                    style = MaterialTheme.typography.labelSmall
+                )
             }
         }
         Text("Plataformas", color = Color.White, style = MaterialTheme.typography.titleMedium)
         PlatformButton("YouTube Studio", "Gestionar canal y retransmisiones", onOpenYouTube)
         PlatformButton("Twitch", "Abrir el panel del creador", onOpenTwitch)
         Spacer(Modifier.weight(1f))
-        Text("Versión 0.1.0 · Interfaz inicial", color = Color(0xFF687180), style = MaterialTheme.typography.labelSmall)
+        Text("Versión 0.2.0 · Captura inicial", color = Color(0xFF687180), style = MaterialTheme.typography.labelSmall)
     }
 }
 
@@ -189,7 +245,7 @@ private fun BrowserScreen(
             webChromeClient = WebChromeClient()
         }
     }
-    DisposableEffect(view) {
+    androidx.compose.runtime.DisposableEffect(view) {
         onWebViewReady(view)
         onDispose {
             view.stopLoading()
