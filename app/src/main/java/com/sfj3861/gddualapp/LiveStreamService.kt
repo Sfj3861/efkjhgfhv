@@ -52,9 +52,9 @@ class LiveStreamService : Service(), ConnectChecker {
         val notification = buildNotification("Preparando retransmisión…")
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             var types = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+            if (enableCamera) types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
-                if (enableCamera) types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA
             }
             startForeground(NOTIFICATION_ID, notification, types)
         } else {
