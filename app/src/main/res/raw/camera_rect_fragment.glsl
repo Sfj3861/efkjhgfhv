@@ -1,0 +1,17 @@
+#extension GL_OES_EGL_image_external : require
+precision mediump float;
+uniform samplerExternalOES uObject;
+uniform sampler2D uSampler;
+uniform float uAlpha;
+varying vec2 vTextureCoord;
+varying vec2 vTextureObjectCoord;
+void main() {
+  vec4 baseColor = texture2D(uSampler, vTextureCoord);
+  if (vTextureObjectCoord.x < 0.0 || vTextureObjectCoord.x > 1.0 ||
+      vTextureObjectCoord.y < 0.0 || vTextureObjectCoord.y > 1.0) {
+    gl_FragColor = baseColor;
+  } else {
+    vec4 cameraColor = texture2D(uObject, vTextureObjectCoord);
+    gl_FragColor = mix(baseColor, cameraColor, cameraColor.a * uAlpha);
+  }
+}
