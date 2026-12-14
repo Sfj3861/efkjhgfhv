@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
@@ -40,6 +41,10 @@
         </activity>
 
         <activity
+            android:name=".LiveStreamActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".LauncherActivity"
             android:label="GD Dual launcher"
             android:exported="true">
@@ -54,5 +59,9 @@
             android:name=".CaptureService"
             android:exported="false"
             android:foregroundServiceType="mediaProjection|camera|microphone" />
+        <service
+            android:name=".LiveStreamService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection|microphone" />
     </application>
 </manifest>
