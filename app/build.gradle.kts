@@ -10,8 +10,8 @@ android {
         applicationId = "com.sfj3861.gddualapp"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.2.4"
+        versionCode = 2
+        versionName = "0.3.0"
     }
     buildFeatures { compose = true }
     compileOptions {
@@ -31,6 +31,7 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.9.4")
     implementation("androidx.lifecycle:lifecycle-service:2.9.4")
     implementation("androidx.webkit:webkit:1.14.0")
+    implementation("com.github.pedroSG94.RootEncoder:library:2.5.0")
 
     val cameraXVersion = "1.4.2"
     implementation("androidx.camera:camera-core:$cameraXVersion")
