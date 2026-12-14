@@ -285,6 +285,7 @@ private fun GdDualApp() {
                     })
                     isRecording = false
                 },
+                onOpenLiveStudio = { context.startActivity(Intent(context, LiveStreamActivity::class.java)) },
                 onOpenYouTube = {
                     browserTitle = "YouTube Studio"
                     browserUrl = "https://studio.youtube.com/"
@@ -320,6 +321,7 @@ private fun HomeScreen(
     onCameraFacingChange: (Boolean) -> Unit,
     onStartCapture: () -> Unit,
     onStopCapture: () -> Unit,
+    onOpenLiveStudio: () -> Unit,
     onOpenYouTube: () -> Unit,
     onOpenTwitch: () -> Unit
 ) {
@@ -432,11 +434,14 @@ private fun HomeScreen(
                 )
             }
         }
+        Button(onClick = onOpenLiveStudio, modifier = Modifier.fillMaxWidth()) {
+            Text("ESTUDIO DE DIRECTOS · 1080p / 60 FPS")
+        }
         Text("Plataformas", color = Color.White, style = MaterialTheme.typography.titleMedium)
         PlatformButton("YouTube Studio", "Gestionar canal y retransmisiones", onOpenYouTube)
         PlatformButton("Twitch", "Abrir el panel del creador", onOpenTwitch)
         Spacer(Modifier.weight(1f))
-        Text("Versión 0.2.4 · Audio y voz", color = Color(0xFF687180), style = MaterialTheme.typography.labelSmall)
+        Text("Versión 0.3.0 · Motor de streaming", color = Color(0xFF687180), style = MaterialTheme.typography.labelSmall)
     }
 }
 
