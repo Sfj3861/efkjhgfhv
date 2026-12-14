@@ -7,7 +7,7 @@ import android.opengl.GLES20
 import android.os.Handler
 import android.os.Looper
 import android.view.Surface
-import com.pedro.encoder.input.gl.render.filters.object.BaseObjectFilterRender
+import com.pedro.encoder.input.gl.render.filters.`object`.BaseObjectFilterRender
 import com.pedro.encoder.utils.gl.GlUtil
 
 /**
