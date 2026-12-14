@@ -164,7 +164,7 @@ private fun LiveStreamScreen(onStart: (StreamConfig) -> Unit, onStop: () -> Unit
         "1080p30" to intArrayOf(1920, 1080, 30, 6_000_000)
     )
     val valid = (server.startsWith("rtmp://") || server.startsWith("rtmps://")) && key.isNotBlank()
-    val cameraHeight = if (cameraCircular) cameraWidth else cameraWidth * 0.75f
+    val cameraHeight = if (cameraCircular) cameraWidth * (16f / 9f) else cameraWidth * (4f / 3f)
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("Estudio de directos", style = MaterialTheme.typography.headlineSmall)
