@@ -62,6 +62,6 @@
         <service
             android:name=".LiveStreamService"
             android:exported="false"
-            android:foregroundServiceType="mediaProjection|microphone" />
+            android:foregroundServiceType="mediaProjection|microphone|camera" />
     </application>
 </manifest>
