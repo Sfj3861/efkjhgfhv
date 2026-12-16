@@ -264,6 +264,16 @@ private fun LiveStreamScreen(onStart: (StreamConfig) -> Unit, onStop: () -> Unit
 
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Sonido del teclado", style = MaterialTheme.typography.titleMedium)
+                Text("Analiza el sonido captado por el micrófono y ajusta graves, agudos, ganancia y umbral de ruido. Los cambios se aplican al audio del directo.")
+                OutlinedButton(onClick = {
+                    startActivity(Intent(this@LiveStreamActivity, KeyboardAudioActivity::class.java))
+                }, modifier = Modifier.fillMaxWidth()) { Text("ANALIZAR Y MODIFICAR TECLADO") }
+            }
+        }
+
+        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Programación", style = MaterialTheme.typography.titleMedium)
                 Text("Retraso antes de empezar: ${startDelay.toInt()} segundos")
                 Slider(value = startDelay, onValueChange = { startDelay = it }, valueRange = 0f..300f)
