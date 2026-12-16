@@ -20,7 +20,6 @@ import com.pedro.common.ConnectChecker
 import com.pedro.encoder.input.gl.render.filters.CropFilterRender
 import com.pedro.encoder.input.video.Camera2ApiManager
 import com.pedro.encoder.input.video.CameraHelper
-import com.pedro.library.util.sources.audio.MicrophoneSource
 import com.pedro.library.util.sources.video.NoVideoSource
 import com.pedro.library.util.sources.video.ScreenSource
 import com.pedro.library.generic.GenericStream
@@ -34,11 +33,13 @@ class LiveStreamService : Service(), ConnectChecker {
     private var startRunnable: Runnable? = null
     private var stopRunnable: Runnable? = null
     private var cameraFilter: CameraOverlayFilter? = null
+    private var processedMicrophone: ProcessedMicrophoneSource? = null
 
     override fun onCreate() {
         super.onCreate()
         createNotificationChannel()
-        stream = GenericStream(this, this, NoVideoSource(), MicrophoneSource())
+        processedMicrophone = ProcessedMicrophoneSource()
+        stream = GenericStream(this, this, NoVideoSource(), processedMicrophone!!)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -75,6 +76,14 @@ class LiveStreamService : Service(), ConnectChecker {
             val bitrate = intent.getIntExtra(EXTRA_BITRATE, 8_000_000)
             val delayMs = intent.getLongExtra(EXTRA_DELAY_MS, 0L)
             val durationMs = intent.getLongExtra(EXTRA_DURATION_MS, 0L)
+
+            val audioPrefs = getSharedPreferences(KeyboardAudioActivity.PREFS, MODE_PRIVATE)
+            processedMicrophone?.processor?.settings = KeyboardAudioSettings(
+                gainDb = audioPrefs.getFloat(KeyboardAudioActivity.KEY_GAIN, 0f),
+                bass = audioPrefs.getFloat(KeyboardAudioActivity.KEY_BASS, 0f),
+                treble = audioPrefs.getFloat(KeyboardAudioActivity.KEY_TREBLE, 0f),
+                gateDb = audioPrefs.getFloat(KeyboardAudioActivity.KEY_GATE, -54f)
+            )
 
             val cropLeft = intent.getFloatExtra(EXTRA_CROP_LEFT, 0f).coerceIn(0f, 90f)
             val cropTop = intent.getFloatExtra(EXTRA_CROP_TOP, 0f).coerceIn(0f, 90f)
