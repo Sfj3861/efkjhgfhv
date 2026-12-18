@@ -83,6 +83,7 @@ private object BrowserAllowlist {
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        AppDisplayMode.apply(this)
         setContent {
             MaterialTheme {
                 Surface(Modifier.fillMaxSize(), color = Color(0xFF101216)) {
@@ -90,6 +91,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) AppDisplayMode.apply(this)
     }
 }
 
@@ -100,7 +106,12 @@ private fun GdDualApp() {
     var page by remember { mutableStateOf(AppPage.HOME) }
     var browserUrl by remember { mutableStateOf("https://studio.youtube.com/") }
     var browserTitle by remember { mutableStateOf("Navegador") }
-    var immersiveMode by remember { mutableStateOf(false) }
+    val displayPrefs = remember { context.getSharedPreferences(AppDisplayMode.PREFS, Context.MODE_PRIVATE) }
+    var immersiveMode by remember { mutableStateOf(displayPrefs.getBoolean(AppDisplayMode.KEY_IMMERSIVE, false)) }
+    LaunchedEffect(immersiveMode) {
+        displayPrefs.edit().putBoolean(AppDisplayMode.KEY_IMMERSIVE, immersiveMode).apply()
+        (context as? Activity)?.let { AppDisplayMode.apply(it, immersiveMode) }
+    }
     var webView by remember { mutableStateOf<WebView?>(null) }
     var isRecording by remember { mutableStateOf(false) }
     var cameraEnabled by remember { mutableStateOf(false) }
@@ -237,6 +248,8 @@ private fun GdDualApp() {
                 microphoneEnabled = microphoneEnabled,
                 recognizedSpeech = recognizedSpeech,
                 speechListening = speechListening,
+                immersiveMode = immersiveMode,
+                onImmersiveModeChange = { immersiveMode = it },
                 onMicrophoneEnabledChange = { microphoneEnabled = it },
                 onRecognizeSpeech = {
                     if (speechListening) {
@@ -303,6 +316,8 @@ private fun HomeScreen(
     microphoneEnabled: Boolean,
     recognizedSpeech: String,
     speechListening: Boolean,
+    immersiveMode: Boolean,
+    onImmersiveModeChange: (Boolean) -> Unit,
     onMicrophoneEnabledChange: (Boolean) -> Unit,
     onRecognizeSpeech: () -> Unit,
     onCameraEnabledChange: (Boolean) -> Unit,
@@ -319,7 +334,22 @@ private fun HomeScreen(
         modifier = modifier.fillMaxSize().padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Text("Centro de control", color = Color.White, style = MaterialTheme.typography.headlineSmall)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text("Centro de control", color = Color.White, style = MaterialTheme.typography.headlineSmall)
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Text("Inmersivo", color = Color(0xFFADB4C0), style = MaterialTheme.typography.labelMedium)
+                Switch(checked = immersiveMode, onCheckedChange = onImmersiveModeChange)
+            }
+        }
+        Text("Navegación de la app", color = Color.White, style = MaterialTheme.typography.titleMedium)
+        Text(
+            "Accesos directos a las herramientas internas. Usa Atrás para regresar al centro de control.",
+            color = Color(0xFFADB4C0),
+            style = MaterialTheme.typography.bodySmall
+        )
         Text(
             "Herramientas para grabar Geometry Dash Dual y preparar tus directos.",
             color = Color(0xFFADB4C0),
