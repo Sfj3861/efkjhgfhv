@@ -29,6 +29,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
@@ -255,7 +257,7 @@ private fun PulseMonitorScreen(
     onDisconnect: () -> Unit
 ) {
     Column(
-        Modifier.fillMaxSize().padding(20.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Text("Pulsómetro Bluetooth", color = Color.White, style = MaterialTheme.typography.headlineMedium)
@@ -273,8 +275,8 @@ private fun PulseMonitorScreen(
             Text(if (scanning) "Buscando…" else "Buscar pulsómetros")
         }
         Text("Dispositivos compatibles", color = Color.White, style = MaterialTheme.typography.titleMedium)
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(devices, key = { it.address }) { device ->
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            devices.forEach { device ->
                 Card(
                     modifier = Modifier.fillMaxWidth().clickable { onConnect(device) },
                     colors = CardDefaults.cardColors(containerColor = Color(0xFF202733))
