@@ -60,6 +60,7 @@ class LiveStreamActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        AppDisplayMode.apply(this)
         setContent { MaterialTheme { LiveStreamScreen(onStart = ::requestAndStart, onStop = ::stopStream) } }
     }
 
@@ -136,7 +137,12 @@ class LiveStreamActivity : ComponentActivity() {
         startService(Intent(this, LiveStreamService::class.java).apply { action = LiveStreamService.ACTION_STOP })
         finish()
     }
-}
+
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) AppDisplayMode.apply(this)
+    }}
 
 @Composable
 private fun LiveStreamScreen(onStart: (StreamConfig) -> Unit, onStop: () -> Unit) {
