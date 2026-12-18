@@ -63,6 +63,7 @@ class PulseMonitorActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        AppDisplayMode.apply(this)
         setContent {
             MaterialTheme {
                 Surface(Modifier.fillMaxSize(), color = Color(0xFF101216)) {
@@ -234,7 +235,12 @@ class PulseMonitorActivity : ComponentActivity() {
         disconnect()
         super.onDestroy()
     }
-}
+
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) AppDisplayMode.apply(this)
+    }}
 
 @Composable
 private fun PulseMonitorScreen(
