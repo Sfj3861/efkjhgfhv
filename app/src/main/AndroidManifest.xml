@@ -45,6 +45,10 @@
             android:exported="false" />
 
         <activity
+            android:name=".KeyOverlayActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".KeyboardAudioActivity"
             android:exported="false" />
 
