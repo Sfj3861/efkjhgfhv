@@ -37,6 +37,7 @@ class KeyboardAudioActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        AppDisplayMode.apply(this)
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
         setContent {
             MaterialTheme {
@@ -131,4 +132,9 @@ class KeyboardAudioActivity : ComponentActivity() {
         const val KEY_TREBLE = "treble_db"
         const val KEY_GATE = "gate_db"
     }
-}
+
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) AppDisplayMode.apply(this)
+    }}
