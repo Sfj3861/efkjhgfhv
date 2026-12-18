@@ -286,6 +286,7 @@ private fun GdDualApp() {
                     isRecording = false
                 },
                 onOpenLiveStudio = { context.startActivity(Intent(context, LiveStreamActivity::class.java)) },
+                onOpenKeyOverlay = { context.startActivity(Intent(context, KeyOverlayActivity::class.java)) },
                 onOpenYouTube = {
                     browserTitle = "YouTube Studio"
                     browserUrl = "https://studio.youtube.com/"
@@ -322,6 +323,7 @@ private fun HomeScreen(
     onStartCapture: () -> Unit,
     onStopCapture: () -> Unit,
     onOpenLiveStudio: () -> Unit,
+    onOpenKeyOverlay: () -> Unit,
     onOpenYouTube: () -> Unit,
     onOpenTwitch: () -> Unit
 ) {
@@ -436,6 +438,9 @@ private fun HomeScreen(
         }
         Button(onClick = onOpenLiveStudio, modifier = Modifier.fillMaxWidth()) {
             Text("ESTUDIO DE DIRECTOS · 1080p / 60 FPS")
+        }
+        OutlinedButton(onClick = onOpenKeyOverlay, modifier = Modifier.fillMaxWidth()) {
+            Text("KEYOVERLAY · TECLAS Y LEYENDA")
         }
         Text("Plataformas", color = Color.White, style = MaterialTheme.typography.titleMedium)
         PlatformButton("YouTube Studio", "Gestionar canal y retransmisiones", onOpenYouTube)
