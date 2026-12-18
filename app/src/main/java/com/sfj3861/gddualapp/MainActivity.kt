@@ -9,6 +9,7 @@ import android.speech.RecognizerIntent
 import android.speech.RecognitionListener
 import android.speech.SpeechRecognizer
 import android.net.Uri
+import android.view.View
 import android.os.Bundle
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
@@ -46,6 +47,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -58,6 +60,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.viewinterop.AndroidView
 
 private enum class AppPage { HOME, YOUTUBE, TWITCH }
@@ -68,34 +74,9 @@ private enum class AppPage { HOME, YOUTUBE, TWITCH }
  * Twitch may redirect users through their authentication flows.
  */
 private object BrowserAllowlist {
-    private val exactHosts = setOf(
-        "studio.youtube.com",
-        "google.com",
-        "www.google.com",
-        "accounts.google.com",
-        "myaccount.google.com",
-        "mail.google.com",
-        "gmail.com",
-        "www.gmail.com",
-        "twitch.tv",
-        "www.twitch.tv",
-        "dashboard.twitch.tv",
-        "id.twitch.tv"
-    )
-
-    private val allowedSubdomainRoots = setOf(
-        "google.com",
-        "gmail.com",
-        "twitch.tv"
-    )
-
     fun allows(uri: Uri): Boolean {
-        if (uri.scheme != "https") return false
-        val host = uri.host?.lowercase() ?: return false
-        if (host in exactHosts) return true
-        return allowedSubdomainRoots.any { root ->
-            host.endsWith(".$root")
-        }
+        val scheme = uri.scheme?.lowercase()
+        return (scheme == "https" || scheme == "http") && !uri.host.isNullOrBlank()
     }
 }
 
@@ -118,7 +99,8 @@ private fun GdDualApp() {
     val context = LocalContext.current
     var page by remember { mutableStateOf(AppPage.HOME) }
     var browserUrl by remember { mutableStateOf("https://studio.youtube.com/") }
-    var browserTitle by remember { mutableStateOf("YouTube Studio") }
+    var browserTitle by remember { mutableStateOf("Navegador") }
+    var immersiveMode by remember { mutableStateOf(false) }
     var webView by remember { mutableStateOf<WebView?>(null) }
     var isRecording by remember { mutableStateOf(false) }
     var cameraEnabled by remember { mutableStateOf(false) }
@@ -231,7 +213,7 @@ private fun GdDualApp() {
     Scaffold(
         containerColor = Color(0xFF101216),
         topBar = {
-            CenterAlignedTopAppBar(
+            if (!(page != AppPage.HOME && immersiveMode)) CenterAlignedTopAppBar(
                 title = {
                     Text(if (page == AppPage.HOME) "GD Dual app" else browserTitle, color = Color.White)
                 },
@@ -289,11 +271,13 @@ private fun GdDualApp() {
                 onOpenKeyOverlay = { context.startActivity(Intent(context, KeyOverlayActivity::class.java)) },
                 onOpenPulseMonitor = { context.startActivity(Intent(context, PulseMonitorActivity::class.java)) },
                 onOpenYouTube = {
+                    immersiveMode = false
                     browserTitle = "YouTube Studio"
                     browserUrl = "https://studio.youtube.com/"
                     page = AppPage.YOUTUBE
                 },
                 onOpenTwitch = {
+                    immersiveMode = false
                     browserTitle = "Twitch"
                     browserUrl = "https://dashboard.twitch.tv/"
                     page = AppPage.TWITCH
@@ -302,7 +286,9 @@ private fun GdDualApp() {
             AppPage.YOUTUBE, AppPage.TWITCH -> BrowserScreen(
                 modifier = Modifier.padding(padding),
                 initialUrl = browserUrl,
-                onWebViewReady = { webView = it }
+                onWebViewReady = { webView = it },
+                immersiveMode = immersiveMode,
+                onImmersiveModeChange = { immersiveMode = it }
             )
         }
     }
@@ -470,9 +456,12 @@ private fun PlatformButton(title: String, subtitle: String, onClick: () -> Unit)
 private fun BrowserScreen(
     modifier: Modifier = Modifier,
     initialUrl: String,
-    onWebViewReady: (WebView) -> Unit
+    onWebViewReady: (WebView) -> Unit,
+    immersiveMode: Boolean,
+    onImmersiveModeChange: (Boolean) -> Unit
 ) {
     val context = LocalContext.current
+    var address by remember { mutableStateOf(initialUrl) }
     val view = remember {
         WebView(context).apply {
             settings.javaScriptEnabled = true
@@ -489,7 +478,6 @@ private fun BrowserScreen(
                     view: WebView,
                     request: WebResourceRequest
                 ): Boolean {
-                    // Returning true blocks every non-allowlisted top-level navigation.
                     return !BrowserAllowlist.allows(request.url)
                 }
 
@@ -500,7 +488,7 @@ private fun BrowserScreen(
             }
 
             webChromeClient = object : WebChromeClient() {
-                // Prevent pages from opening unrestricted pop-up windows.
+                // Keep pop-ups in the current browser context.
                 override fun onCreateWindow(
                     view: WebView?,
                     isDialog: Boolean,
@@ -526,8 +514,63 @@ private fun BrowserScreen(
         }
     }
 
-    AndroidView(
-        modifier = modifier.fillMaxSize().background(Color.White),
-        factory = { view }
-    )
+    LaunchedEffect(immersiveMode) {
+        val activity = context as? Activity
+        val decor = activity?.window?.decorView ?: return@LaunchedEffect
+        decor.systemUiVisibility = if (immersiveMode) {
+            View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_FULLSCREEN or
+                View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+                View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+        } else View.SYSTEM_UI_FLAG_VISIBLE
+    }
+
+    Column(modifier = modifier.fillMaxSize().background(Color(0xFF101216))) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 5.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            OutlinedButton(onClick = { if (view.canGoBack()) view.goBack() }, enabled = view.canGoBack()) { Text("‹") }
+            OutlinedButton(onClick = { if (view.canGoForward()) view.goForward() }, enabled = view.canGoForward()) { Text("›") }
+            OutlinedButton(onClick = { view.reload() }) { Text("↻") }
+            OutlinedButton(onClick = { onImmersiveModeChange(!immersiveMode) }) {
+                Text(if (immersiveMode) "Salir" else "Inmersivo")
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 3.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            OutlinedTextField(
+                value = address,
+                onValueChange = { address = it },
+                modifier = Modifier.weight(1f),
+                singleLine = true,
+                label = { Text("Dirección o búsqueda") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
+                keyboardActions = KeyboardActions(onGo = {
+                    val raw = address.trim()
+                    val target = when {
+                        raw.startsWith("https://") || raw.startsWith("http://") -> raw
+                        raw.contains(".") && !raw.contains(" ") -> "https://$raw"
+                        else -> "https://www.google.com/search?q=" + Uri.encode(raw)
+                    }
+                    if (BrowserAllowlist.allows(Uri.parse(target))) view.loadUrl(target)
+                })
+            )
+            Button(onClick = {
+                val raw = address.trim()
+                val target = when {
+                    raw.startsWith("https://") || raw.startsWith("http://") -> raw
+                    raw.contains(".") && !raw.contains(" ") -> "https://$raw"
+                    else -> "https://www.google.com/search?q=" + Uri.encode(raw)
+                }
+                if (BrowserAllowlist.allows(Uri.parse(target))) view.loadUrl(target)
+            }) { Text("Ir") }
+        }
+        AndroidView(
+            modifier = Modifier.weight(1f).fillMaxWidth().background(Color.White),
+            factory = { view },
+            update = { web -> web.url?.let { address = it } }
+        )
+    }
 }
