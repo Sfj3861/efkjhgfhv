@@ -287,6 +287,7 @@ private fun GdDualApp() {
                 },
                 onOpenLiveStudio = { context.startActivity(Intent(context, LiveStreamActivity::class.java)) },
                 onOpenKeyOverlay = { context.startActivity(Intent(context, KeyOverlayActivity::class.java)) },
+                onOpenPulseMonitor = { context.startActivity(Intent(context, PulseMonitorActivity::class.java)) },
                 onOpenYouTube = {
                     browserTitle = "YouTube Studio"
                     browserUrl = "https://studio.youtube.com/"
@@ -324,6 +325,7 @@ private fun HomeScreen(
     onStopCapture: () -> Unit,
     onOpenLiveStudio: () -> Unit,
     onOpenKeyOverlay: () -> Unit,
+    onOpenPulseMonitor: () -> Unit,
     onOpenYouTube: () -> Unit,
     onOpenTwitch: () -> Unit
 ) {
@@ -441,6 +443,9 @@ private fun HomeScreen(
         }
         OutlinedButton(onClick = onOpenKeyOverlay, modifier = Modifier.fillMaxWidth()) {
             Text("KEYOVERLAY · TECLAS Y LEYENDA")
+        }
+        OutlinedButton(onClick = onOpenPulseMonitor, modifier = Modifier.fillMaxWidth()) {
+            Text("PULSÓMETRO · CONEXIÓN BLUETOOTH")
         }
         Text("Plataformas", color = Color.White, style = MaterialTheme.typography.titleMedium)
         PlatformButton("YouTube Studio", "Gestionar canal y retransmisiones", onOpenYouTube)
