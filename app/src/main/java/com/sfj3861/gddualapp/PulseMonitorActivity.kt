@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -52,6 +53,7 @@ class PulseMonitorActivity : ComponentActivity() {
     private var scanCallback: ScanCallback? = null
     private val foundDevices = mutableStateListOf<BluetoothDevice>()
     private var bpm by mutableIntStateOf(0)
+    private var beatCount by mutableIntStateOf(0)
     private var status by mutableStateOf("Desconectado")
     private var connectedName by mutableStateOf("")
     private var scanning by mutableStateOf(false)
@@ -67,6 +69,7 @@ class PulseMonitorActivity : ComponentActivity() {
                     PulseMonitorScreen(
                         devices = foundDevices,
                         bpm = bpm,
+                        beatCount = beatCount,
                         status = status,
                         connectedName = connectedName,
                         scanning = scanning,
@@ -213,7 +216,7 @@ class PulseMonitorActivity : ComponentActivity() {
         } else {
             data[1].toInt() and 0xFF
         }
-        runOnUiThread { bpm = value }
+        runOnUiThread { bpm = value; beatCount++ }
     }
 
     @Suppress("MissingPermission")
@@ -237,6 +240,7 @@ class PulseMonitorActivity : ComponentActivity() {
 private fun PulseMonitorScreen(
     devices: List<BluetoothDevice>,
     bpm: Int,
+    beatCount: Int,
     status: String,
     connectedName: String,
     scanning: Boolean,
@@ -253,6 +257,7 @@ private fun PulseMonitorScreen(
         Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1B2028))) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(status, color = Color(0xFFADB4C0))
+                PulsoHeart(beatCount = beatCount, modifier = Modifier.fillMaxWidth().height(190.dp))
                 Text(if (bpm > 0) "$bpm BPM" else "-- BPM", color = Color.White, style = MaterialTheme.typography.displayMedium)
                 if (connectedName.isNotBlank()) Text(connectedName, color = Color(0xFF8AB4F8))
                 OutlinedButton(onClick = onDisconnect, modifier = Modifier.fillMaxWidth()) { Text("Desconectar") }
