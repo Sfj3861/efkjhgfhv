@@ -70,17 +70,19 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.viewinterop.AndroidView
 
-private enum class AppPage { HOME, YOUTUBE, TWITCH }
+private enum class AppPage { HOME, YOUTUBE, TWITCH, DISCORD }
 
-/**
- * Top-level browser destinations are deliberately limited to these services.
- * Google sign-in and account pages are included because YouTube Studio and
- * Twitch may redirect users through their authentication flows.
- */
 private object BrowserAllowlist {
+    private val hosts = setOf(
+        "youtube.com", "youtube-nocookie.com", "youtubei.googleapis.com", "google.com",
+        "google.es", "gstatic.com", "googleusercontent.com", "ytimg.com", "googleapis.com",
+        "twitch.tv", "ttvnw.net", "twitchcdn.net", "jtvnw.net", "amazonaws.com",
+        "discord.com", "discord.gg", "discordapp.com", "discordapp.net", "discord.media"
+    )
     fun allows(uri: Uri): Boolean {
-        val scheme = uri.scheme?.lowercase()
-        return (scheme == "https" || scheme == "http") && !uri.host.isNullOrBlank()
+        if (uri.scheme?.lowercase() != "https") return false
+        val host = uri.host?.lowercase()?.trimEnd('.') ?: return false
+        return hosts.any { host == it || host.endsWith(".$it") }
     }
 }
 
@@ -298,9 +300,15 @@ private fun GdDualApp() {
                     browserTitle = "Twitch"
                     browserUrl = "https://dashboard.twitch.tv/"
                     page = AppPage.TWITCH
+                },
+                onOpenDiscord = {
+                    immersiveMode = false
+                    browserTitle = "Discord"
+                    browserUrl = "https://discord.com/app"
+                    page = AppPage.DISCORD
                 }
             )
-            AppPage.YOUTUBE, AppPage.TWITCH -> BrowserScreen(
+            AppPage.YOUTUBE, AppPage.TWITCH, AppPage.DISCORD -> BrowserScreen(
                 modifier = Modifier.padding(padding),
                 initialUrl = browserUrl,
                 onWebViewReady = { webView = it },
@@ -332,7 +340,8 @@ private fun HomeScreen(
     onOpenKeyOverlay: () -> Unit,
     onOpenPulseMonitor: () -> Unit,
     onOpenYouTube: () -> Unit,
-    onOpenTwitch: () -> Unit
+    onOpenTwitch: () -> Unit,
+    onOpenDiscord: () -> Unit
 ) {
     Column(
         modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
@@ -475,6 +484,7 @@ private fun HomeScreen(
         Text("Plataformas", color = Color.White, style = MaterialTheme.typography.titleMedium)
         PlatformButton("YouTube Studio", "Gestionar canal y retransmisiones", onOpenYouTube)
         PlatformButton("Twitch", "Abrir el panel del creador", onOpenTwitch)
+        PlatformButton("Discord", "Servidores, mensajes y canales", onOpenDiscord)
         Spacer(Modifier.weight(1f))
         Text("Versión 0.3.0 · Motor de streaming", color = Color(0xFF687180), style = MaterialTheme.typography.labelSmall)
     }
@@ -505,10 +515,16 @@ private fun BrowserScreen(
         WebView(context).apply {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
+            settings.databaseEnabled = true
             settings.loadsImagesAutomatically = true
-            settings.mediaPlaybackRequiresUserGesture = true
-            settings.setSupportMultipleWindows(false)
-            settings.javaScriptCanOpenWindowsAutomatically = false
+            settings.mediaPlaybackRequiresUserGesture = false
+            settings.setSupportMultipleWindows(true)
+            settings.javaScriptCanOpenWindowsAutomatically = true
+            settings.allowFileAccess = false
+            settings.allowContentAccess = false
+            settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            settings.cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
+            settings.userAgentString = settings.userAgentString.replace("; wv", "").replace("Version/4.0 ", "")
             CookieManager.getInstance().setAcceptCookie(true)
             CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
 
